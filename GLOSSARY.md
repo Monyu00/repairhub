@@ -15,7 +15,7 @@ The complete current view of one Ticket, including its status, location, Equipme
 _Avoid_: Ticket page, ticket view, ticket card
 
 **Reporter**:
-The person who submits a ticket. This is a behavior, not a system role — anyone (including technicians and admins) can be a reporter.
+The person who submits a ticket. This is a behavior, not a system role — anyone (including technicians and admins) can be a reporter. All reporter contact fields are optional.
 _Avoid_: Submitter, requester, user
 
 **Technician**:

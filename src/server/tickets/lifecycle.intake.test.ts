@@ -108,6 +108,47 @@ test("stores a Building when a Ticket has no Space", async () => {
   assert.equal(state.inserted[0]?.space_id, null);
 });
 
+test("allows a Ticket with empty reporter contact info", async () => {
+  const { supabase, state } = createFakeSupabase();
+
+  const result = await createTicket(supabase, {
+    ...baseInput,
+    reporterName: "",
+    reporterEmail: "",
+    reporterPhone: null,
+  });
+
+  assert.deepEqual(result, { success: true, data: { ticketId: "ticket-1" } });
+  assert.equal(state.inserted[0]?.reporter_name, null);
+  assert.equal(state.inserted[0]?.reporter_email, null);
+});
+
+test("uses the authenticated email when reporter email is blank", async () => {
+  const { supabase, state } = createFakeSupabase();
+
+  const result = await createTicket(supabase, {
+    ...baseInput,
+    reporterEmail: "",
+    authenticatedUser: { id: "user-1", displayName: "Alice", email: "alice@example.com" },
+  });
+
+  assert.deepEqual(result, { success: true, data: { ticketId: "ticket-1" } });
+  assert.equal(state.inserted[0]?.reporter_email, "alice@example.com");
+});
+
+test("rejects a malformed reporter email when provided", async () => {
+  const { supabase, state } = createFakeSupabase();
+
+  const result = await createTicket(supabase, {
+    ...baseInput,
+    reporterEmail: "not-an-email",
+  });
+
+  assert.equal(result.success, false);
+  assert.equal(result.success ? null : result.fieldErrors?.reporter_email, "請輸入有效的電子郵件格式");
+  assert.equal(state.inserted.length, 0);
+});
+
 test("requires a Building when a Ticket has no Space", async () => {
   const { supabase, state } = createFakeSupabase();
 

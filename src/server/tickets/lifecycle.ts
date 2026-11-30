@@ -93,6 +93,10 @@ function staffUserId(actor: ActorContext): string {
   throw new Error("Staff capability allowed an actor without a user ID");
 }
 
+function reporterEmailMatches(ticketEmail: string | null, actorEmail?: string) {
+  return Boolean(ticketEmail && actorEmail && ticketEmail.toLowerCase() === actorEmail.trim().toLowerCase());
+}
+
 export type CreateTicketFieldKey =
   | "building_id"
   | "category_id"
@@ -113,7 +117,7 @@ export type CreateTicketInput = {
   reporterDepartment?: string | null;
   reporterPhone?: string | null;
   photosBase64?: string[];
-  authenticatedUser?: { id: string; displayName?: string | null } | null;
+  authenticatedUser?: { id: string; email?: string | null; displayName?: string | null } | null;
   skipRevalidation?: boolean;
 };
 
@@ -161,8 +165,8 @@ export async function createTicket(
   const buildingId = input.buildingId.trim();
   const spaceId = input.spaceId?.trim() ?? "";
   const description = input.description.trim();
-  const reporterName = input.reporterName.trim();
-  const reporterEmail = input.reporterEmail.trim();
+  const reporterName = input.reporterName.trim() || null;
+  const reporterEmail = input.reporterEmail.trim() || input.authenticatedUser?.email?.trim() || null;
   const reporterDepartment = input.reporterDepartment?.trim() || null;
   const reporterPhone = input.reporterPhone?.trim() || null;
   const equipmentId = input.equipmentId?.trim() || null;
@@ -180,12 +184,7 @@ export async function createTicket(
   if (!description) {
     fieldErrors.description = "請輸入故障狀況描述";
   }
-  if (!reporterName) {
-    fieldErrors.reporter_name = "請輸入通報人姓名";
-  }
-  if (!reporterEmail) {
-    fieldErrors.reporter_email = "請輸入電子郵件";
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reporterEmail)) {
+  if (reporterEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(reporterEmail)) {
     fieldErrors.reporter_email = "請輸入有效的電子郵件格式";
   }
 
@@ -559,7 +558,7 @@ export async function transitionTicket(
       }
 
       if (actor.type === "reporter") {
-        if (!actor.email || ticket.reporter_email.toLowerCase() !== actor.email.trim().toLowerCase()) {
+        if (!reporterEmailMatches(ticket.reporter_email, actor.email)) {
           return {
             success: false,
             error: "電子郵件不符，無法操作此報修單",
@@ -651,7 +650,7 @@ export async function transitionTicket(
       }
 
       if (actor.type === "reporter") {
-        if (!actor.email || ticket.reporter_email.toLowerCase() !== actor.email.trim().toLowerCase()) {
+        if (!reporterEmailMatches(ticket.reporter_email, actor.email)) {
           return {
             success: false,
             error: "電子郵件不符，無法操作此報修單",

@@ -31,7 +31,9 @@ export async function submitReport(_prevState: FormState, formData: FormData): P
     }
 
     const session = await getSession();
-    const authenticatedUser = session?.userId ? { id: session.userId, displayName: session.displayName } : null;
+    const authenticatedUser = session?.userId
+      ? { id: session.userId, email: session.email, displayName: session.displayName }
+      : null;
 
     const supabase = createAdminClient();
 

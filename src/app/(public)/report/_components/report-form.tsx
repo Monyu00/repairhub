@@ -365,9 +365,7 @@ export function ReportForm({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field data-invalid={!!state.fieldErrors?.reporter_name}>
-              <FieldLabel htmlFor="reporter_name">
-                聯絡人姓名 <span className="text-destructive">*</span>
-              </FieldLabel>
+              <FieldLabel htmlFor="reporter_name">聯絡人姓名 (選填)</FieldLabel>
               <Input
                 id="reporter_name"
                 name="reporter_name"
@@ -394,9 +392,7 @@ export function ReportForm({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field data-invalid={!!state.fieldErrors?.reporter_email}>
-              <FieldLabel htmlFor="reporter_email">
-                電子郵件 <span className="text-destructive">*</span>
-              </FieldLabel>
+              <FieldLabel htmlFor="reporter_email">電子郵件 (選填)</FieldLabel>
               <Input
                 id="reporter_email"
                 name="reporter_email"
