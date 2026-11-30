@@ -122,6 +122,20 @@ test("keeps completion, closure, and cancellation Email copy unchanged", () => {
   }
 });
 
+test("renders assignment and return-to-pending Email copy", () => {
+  const cases = [
+    ["assigned", "已指派", /管理者已指派此報修案件由您處理/],
+    ["pending", "退回待處理", /案件已退回待處理/],
+  ] as const;
+
+  for (const [eventType, status, copy] of cases) {
+    const message = buildMessage(eventType);
+    assert.equal(message.subject.includes(status), true);
+    assert.match(message.text, copy);
+    assert.match(message.html, copy);
+  }
+});
+
 test("uses a new idempotency key when a reopened Ticket completes again", () => {
   const first = buildMessage("completed", {
     eventKey: `ticket:${TICKET_ID}:completed:1761208200`,

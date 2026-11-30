@@ -67,6 +67,8 @@ test("renders every Ticket lifecycle label", () => {
   const cases = [
     ["new_ticket", "待處理"],
     ["report_submitted", "待處理"],
+    ["assigned", "已指派"],
+    ["pending", "退回待處理"],
     ["in_progress", "處理中"],
     ["completed", "已完成"],
     ["closed", "已結案"],

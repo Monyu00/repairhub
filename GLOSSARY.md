@@ -107,7 +107,7 @@ A single queued send for one Ticket event, recipient, and channel.
 _Avoid_: Notification, message, attempt
 
 **In-app Notification** (站內通知):
-An account's record of one Ticket event shown in the bell dropdown. The recipient depends on the event: subscribed Technicians and Admins receive new Ticket notices, while the assigned Technician and the Ticket's Reporter receive status changes. Read state is tracked per notification, and the event's actor never receives a notification for their own action.
+An account's record of one Ticket event shown in the bell dropdown. The recipient depends on the event: subscribed Technicians and Admins receive new Ticket notices, while the assigned Technician, the Ticket's Reporter, and Admins receive status changes. Read state is tracked per notification, and the event's actor never receives an In-app Notification for their own action.
 _Avoid_: Notification (ambiguous with Delivery), alert, push
 
 **Submission Confirmation**:

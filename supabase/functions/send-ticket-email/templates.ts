@@ -16,6 +16,10 @@ export function ticketStatusLabel(eventType: string): string {
       return "待處理";
     case "report_submitted":
       return "待處理";
+    case "assigned":
+      return "已指派";
+    case "pending":
+      return "退回待處理";
     case "in_progress":
       return "維修中";
     case "completed":
@@ -47,6 +51,16 @@ const TICKET_EMAIL_COPY: Record<
     subject: (shortId) => `【南臺校園維修通報系統】報修已收到 #${shortId}`,
     heading: "報修已成功送出",
     intro: "您好，您的報修已成功送出，我們會盡快安排人員處理。",
+  },
+  assigned: {
+    subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已指派給您`,
+    heading: "案件已指派給您",
+    intro: "您好，管理者已指派此報修案件由您處理。",
+  },
+  pending: {
+    subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已退回待處理`,
+    heading: "案件已退回待處理",
+    intro: "您好，此報修案件已退回待處理，請依排程重新處理。",
   },
   in_progress: {
     subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已開始維修`,
