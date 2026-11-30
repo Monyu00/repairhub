@@ -449,7 +449,7 @@ export type Database = {
           rated_at: string | null;
           rating: number | null;
           reporter_department: string | null;
-          reporter_email: string;
+          reporter_email: string | null;
           reporter_name: string | null;
           reporter_phone: string | null;
           space_id: string | null;
@@ -470,7 +470,7 @@ export type Database = {
           rated_at?: string | null;
           rating?: number | null;
           reporter_department?: string | null;
-          reporter_email: string;
+          reporter_email?: string | null;
           reporter_name?: string | null;
           reporter_phone?: string | null;
           space_id?: string | null;
