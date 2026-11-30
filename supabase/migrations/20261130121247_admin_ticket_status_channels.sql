@@ -1,6 +1,5 @@
 CREATE OR REPLACE FUNCTION public.resolve_ticket_status_eligibility(
-  p_ticket_id UUID,
-  p_actor_id UUID
+  p_ticket_id UUID
 )
 RETURNS TABLE (
   recipient_id UUID,
@@ -24,13 +23,11 @@ AS $$
     btrim(ticket.reporter_email),
     reporter.account_id IS NOT NULL
       AND btrim(reporter.account_email) <> ''
-      AND reporter.account_id IS DISTINCT FROM p_actor_id
       AND public.notification_preference_enabled(ticket.reporter_email, 'ticket_status'),
     btrim(ticket.reporter_email) <> ''
       AND public.notification_preference_enabled(ticket.reporter_email, 'ticket_status'),
     reporter.target_fingerprint IS NOT NULL
       AND btrim(ticket.reporter_email) <> ''
-      AND reporter.account_id IS DISTINCT FROM p_actor_id
       AND public.notification_preference_enabled(ticket.reporter_email, 'ticket_status'),
     reporter.target_fingerprint
   FROM public.tickets AS ticket
@@ -65,8 +62,7 @@ AS $$
       AND public.notification_preference_enabled(technician.account_email, 'ticket_status'),
     btrim(technician.account_email) <> ''
       AND public.notification_preference_enabled(technician.account_email, 'ticket_status'),
-    technician.target_fingerprint IS NOT NULL
-      AND technician.account_id IS DISTINCT FROM p_actor_id,
+    technician.target_fingerprint IS NOT NULL,
     technician.target_fingerprint
   FROM public.tickets AS ticket
   CROSS JOIN LATERAL (
@@ -101,8 +97,7 @@ AS $$
       AND public.notification_preference_enabled(admin.account_email, 'ticket_status'),
     btrim(admin.account_email) <> ''
       AND public.notification_preference_enabled(admin.account_email, 'ticket_status'),
-    admin.target_fingerprint IS NOT NULL
-      AND admin.account_id IS DISTINCT FROM p_actor_id,
+    admin.target_fingerprint IS NOT NULL,
     admin.target_fingerprint
   FROM public.tickets AS ticket
   JOIN LATERAL (
@@ -128,12 +123,12 @@ AS $$
   WHERE ticket.id = p_ticket_id;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.resolve_ticket_status_eligibility(UUID, UUID) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.resolve_ticket_status_eligibility(UUID, UUID) FROM anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.resolve_ticket_status_eligibility(UUID, UUID) TO service_role;
+REVOKE EXECUTE ON FUNCTION public.resolve_ticket_status_eligibility(UUID) FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.resolve_ticket_status_eligibility(UUID) FROM anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.resolve_ticket_status_eligibility(UUID) TO service_role;
+DROP FUNCTION IF EXISTS public.resolve_ticket_status_eligibility(UUID, UUID);
 
--- Email and Social now match the role requirements; actor exclusion remains an
--- In-app/Social rule and Email intentionally notifies even the action actor.
+-- All channels use the same recipient eligibility; no channel excludes the actor.
 CREATE OR REPLACE FUNCTION public.enqueue_notification_delivery(
   p_ticket_id UUID,
   p_event_type TEXT,
@@ -264,7 +259,6 @@ SECURITY DEFINER
 SET search_path = ''
 AS $$
 DECLARE
-  actor_id UUID;
   event_type TEXT;
   reporter_notified BOOLEAN;
   technician_notified BOOLEAN;
@@ -274,7 +268,6 @@ DECLARE
   kind_notified BOOLEAN;
   target_fingerprints TEXT[] := ARRAY[]::TEXT[];
 BEGIN
-  actor_id := auth.uid();
   assignment_changed := OLD.assigned_to IS DISTINCT FROM NEW.assigned_to;
 
   BEGIN
@@ -315,7 +308,7 @@ BEGIN
 
     FOR eligible_recipient IN
       SELECT *
-      FROM public.resolve_ticket_status_eligibility(NEW.id, actor_id)
+      FROM public.resolve_ticket_status_eligibility(NEW.id)
     LOOP
       kind_notified := (
         (eligible_recipient.recipient_kind = 'reporter'::TEXT AND reporter_notified)
@@ -397,8 +390,7 @@ BEGIN
         AND profile.is_active IS TRUE
         AND btrim(auth_user.email) <> '';
 
-      IF recipient_email IS NOT NULL
-        AND NEW.assigned_to IS DISTINCT FROM auth.uid() THEN
+      IF recipient_email IS NOT NULL THEN
         IF public.notification_preference_enabled(recipient_email, 'ticket_status') THEN
           INSERT INTO public.notifications (
             recipient_id,

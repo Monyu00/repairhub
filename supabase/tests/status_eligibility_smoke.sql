@@ -193,7 +193,7 @@ BEGIN
       actor_id,
       category_id,
       space_id,
-      'Staff actor exclusion fixture',
+      'Staff actor status fixture',
       'REPORTER.STATUS@example.com'
     ),
     (
@@ -202,7 +202,7 @@ BEGIN
       technician_id,
       category_id,
       space_id,
-      'Reporter actor exclusion fixture',
+      'Reporter actor status fixture',
       'Reporter.Actor@Example.com'
     ),
     (
@@ -319,19 +319,19 @@ BEGIN
       technician_id,
       category_id,
       space_id,
-      'Admin actor exclusion fixture',
+      'Admin actor status fixture',
       'REPORTER.STATUS@example.com'
     );
 
   SELECT count(*) INTO row_count
-  FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id, actor_id);
+  FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id);
 
   IF row_count <> 4 THEN
     RAISE EXCEPTION 'Expected Reporter, assigned Technician, and two Admin eligibility rows, found %.', row_count;
   END IF;
 
   SELECT count(*) INTO eligibility_count
-  FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id, actor_id);
+  FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id);
 
   IF eligibility_count <> 4 THEN
     RAISE EXCEPTION 'Expected an anonymous Reporter row, Technician row, and two Admin rows, found %.', eligibility_count;
@@ -339,7 +339,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1
-    FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id, actor_id)
+    FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id)
     WHERE recipient_id IS NULL
       AND recipient_kind = 'reporter'
       AND account_email IS NULL
@@ -354,7 +354,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id, actor_id)
+    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
     WHERE recipient_id = reporter_id
       AND account_email = 'Reporter.Status@Example.com'
       AND recipient_email = 'REPORTER.STATUS@example.com'
@@ -368,7 +368,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id, actor_id)
+    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
     WHERE recipient_id = technician_id
       AND eligible_for_email
       AND eligible_for_in_app
@@ -380,7 +380,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id, actor_id)
+    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
     WHERE recipient_id = admin_id
       AND recipient_kind = 'admin'
       AND account_email = 'Admin.Status@Example.com'
@@ -395,7 +395,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id, actor_id)
+    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
     WHERE recipient_id = second_admin_id
       AND recipient_kind = 'admin'
       AND eligible_for_in_app
@@ -506,23 +506,23 @@ BEGIN
   SET status = 'in_progress'
   WHERE id = actor_ticket_id;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notifications
     WHERE ticket_id = actor_ticket_id
       AND recipient_id = actor_id
   ) THEN
-    RAISE EXCEPTION 'Expected the staff actor to be excluded from In-app status eligibility.';
+    RAISE EXCEPTION 'Expected the staff actor In-app status row.';
   END IF;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notification_log
     WHERE ticket_id = actor_ticket_id
       AND channel = 'social'
       AND target_fingerprint = 'status-actor-target'
   ) THEN
-    RAISE EXCEPTION 'Expected the staff actor Social target to be excluded.';
+    RAISE EXCEPTION 'Expected the staff actor Social status row.';
   END IF;
 
   SELECT count(*) INTO row_count
@@ -535,27 +535,33 @@ BEGIN
     RAISE EXCEPTION 'Expected the Reporter Email despite the staff actor, found %.', row_count;
   END IF;
 
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub', reporter_actor_id::text, 'role', 'authenticated')::text,
+    true
+  );
+
   UPDATE public.tickets
   SET status = 'in_progress'
   WHERE id = reporter_actor_ticket_id;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notifications
     WHERE ticket_id = reporter_actor_ticket_id
       AND recipient_id = reporter_actor_id
   ) THEN
-    RAISE EXCEPTION 'Expected the Reporter actor to be excluded from In-app status eligibility.';
+    RAISE EXCEPTION 'Expected the Reporter actor In-app status row.';
   END IF;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notification_log
     WHERE ticket_id = reporter_actor_ticket_id
       AND channel = 'social'
       AND target_fingerprint = 'status-reporter-actor-target'
   ) THEN
-    RAISE EXCEPTION 'Expected the Reporter actor Social target to be excluded.';
+    RAISE EXCEPTION 'Expected the Reporter actor Social status row.';
   END IF;
 
   SELECT count(*) INTO row_count
@@ -582,13 +588,13 @@ BEGIN
   SET status = 'in_progress'
   WHERE id = admin_actor_ticket_id;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notifications
     WHERE ticket_id = admin_actor_ticket_id
       AND recipient_id = admin_id
   ) THEN
-    RAISE EXCEPTION 'Expected the Admin actor to be excluded from In-app status eligibility.';
+    RAISE EXCEPTION 'Expected the Admin actor In-app status row.';
   END IF;
 
   IF NOT EXISTS (
@@ -601,14 +607,14 @@ BEGIN
     RAISE EXCEPTION 'Expected the non-actor Admin In-app status row.';
   END IF;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notification_log
     WHERE ticket_id = admin_actor_ticket_id
       AND channel = 'social'
       AND target_fingerprint = 'status-admin-target'
   ) THEN
-    RAISE EXCEPTION 'Expected the Admin actor Social target to be excluded.';
+    RAISE EXCEPTION 'Expected the Admin actor Social status row.';
   END IF;
 
   IF NOT EXISTS (
@@ -1065,8 +1071,8 @@ BEGIN
     RAISE EXCEPTION 'Expected disabled webhooks to suppress Social Deliveries.';
   END IF;
 
-  IF has_function_privilege('anon', 'public.resolve_ticket_status_eligibility(UUID, UUID)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.resolve_ticket_status_eligibility(UUID, UUID)', 'EXECUTE') THEN
+  IF has_function_privilege('anon', 'public.resolve_ticket_status_eligibility(UUID)', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.resolve_ticket_status_eligibility(UUID)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Ticket status eligibility must not be public.';
   END IF;
 END
