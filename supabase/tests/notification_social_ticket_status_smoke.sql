@@ -14,7 +14,7 @@ DECLARE
   switch_disabled_id UUID := gen_random_uuid();
   lifecycle_ticket_id UUID := gen_random_uuid();
   reopen_ticket_id UUID := gen_random_uuid();
-  actor_excluded_ticket_id UUID := gen_random_uuid();
+  actor_included_ticket_id UUID := gen_random_uuid();
   anonymous_reporter_ticket_id UUID := gen_random_uuid();
   shared_target_ticket_id UUID := gen_random_uuid();
   preference_disabled_ticket_id UUID := gen_random_uuid();
@@ -94,12 +94,12 @@ BEGIN
       'SocialStatusReporter@Example.com'
     ),
     (
-      actor_excluded_ticket_id,
+      actor_included_ticket_id,
       'pending',
       actor_id,
       category_id,
       space_id,
-      'Actor excluded social status smoke',
+      'Actor included social status smoke',
       'SocialStatusReporter@Example.com'
     ),
     (
@@ -165,7 +165,7 @@ BEGIN
 
   UPDATE public.tickets
   SET status = 'in_progress'
-  WHERE id = actor_excluded_ticket_id;
+  WHERE id = actor_included_ticket_id;
 
   PERFORM set_config('request.jwt.claims', NULL, true);
 
@@ -208,19 +208,19 @@ BEGIN
     RAISE EXCEPTION 'Expected repeated status events to keep distinct social event keys.';
   END IF;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notification_log
-    WHERE ticket_id = actor_excluded_ticket_id
+    WHERE ticket_id = actor_included_ticket_id
       AND channel = 'social'
       AND target_fingerprint = 'status-actor'
   ) THEN
-    RAISE EXCEPTION 'Expected the acting Technician to be excluded.';
+    RAISE EXCEPTION 'Expected the acting Technician Social status row.';
   END IF;
 
   SELECT count(*) INTO delivery_count
   FROM public.notification_log
-  WHERE ticket_id = actor_excluded_ticket_id
+    WHERE ticket_id = actor_included_ticket_id
     AND channel = 'social'
     AND target_fingerprint = 'status-reporter';
 

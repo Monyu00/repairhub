@@ -16,6 +16,10 @@ DECLARE
   disabled_webhook_reporter_id UUID := gen_random_uuid();
   disabled_webhook_technician_id UUID := gen_random_uuid();
   reporter_actor_id UUID := gen_random_uuid();
+  admin_id UUID := gen_random_uuid();
+  second_admin_id UUID := gen_random_uuid();
+  inactive_admin_id UUID := gen_random_uuid();
+  disabled_admin_id UUID := gen_random_uuid();
   all_channel_ticket_id UUID := gen_random_uuid();
   anonymous_ticket_id UUID := gen_random_uuid();
   actor_ticket_id UUID := gen_random_uuid();
@@ -31,6 +35,8 @@ DECLARE
   pending_ticket_id UUID := gen_random_uuid();
   cancelled_ticket_id UUID := gen_random_uuid();
   disabled_webhook_ticket_id UUID := gen_random_uuid();
+  admin_matrix_ticket_id UUID := gen_random_uuid();
+  admin_actor_ticket_id UUID := gen_random_uuid();
   eligibility_count INTEGER;
   row_count INTEGER;
   event_keys TEXT[];
@@ -56,7 +62,11 @@ BEGIN
     (disabled_technician_id, 'Disabled.Technician@Example.com'),
     (disabled_webhook_reporter_id, 'Disabled.Webhook.Reporter@Example.com'),
     (disabled_webhook_technician_id, 'Disabled.Webhook.Technician@Example.com'),
-    (reporter_actor_id, 'Reporter.Actor@Example.com');
+    (reporter_actor_id, 'Reporter.Actor@Example.com'),
+    (admin_id, 'Admin.Status@Example.com'),
+    (second_admin_id, 'Second.Admin.Status@Example.com'),
+    (inactive_admin_id, 'Inactive.Admin.Status@Example.com'),
+    (disabled_admin_id, 'Disabled.Admin.Status@Example.com');
 
   UPDATE public.profiles
   SET user_role = 'technician'::public.user_role
@@ -69,12 +79,24 @@ BEGIN
   );
 
   UPDATE public.profiles
+  SET user_role = 'admin'::public.user_role
+  WHERE id IN (admin_id, second_admin_id, inactive_admin_id, disabled_admin_id);
+
+  UPDATE public.profiles
   SET notification_preferences = jsonb_build_object('ticket_status', false)
   WHERE id IN (disabled_reporter_id, disabled_technician_id);
 
   UPDATE public.profiles
   SET is_active = false
   WHERE id IN (inactive_reporter_id, inactive_technician_id);
+
+  UPDATE public.profiles
+  SET is_active = false
+  WHERE id = inactive_admin_id;
+
+  UPDATE public.profiles
+  SET notification_preferences = jsonb_build_object('ticket_status', false)
+  WHERE id = disabled_admin_id;
 
   INSERT INTO public.social_webhooks (account_id, webhook_url, target_fingerprint, enabled)
   VALUES
@@ -116,6 +138,25 @@ BEGIN
       'https://discord.com/api/webhooks/9/status-disabled-webhook-technician',
       'status-disabled-webhook-technician-target',
       false
+    ),
+    (admin_id, 'https://discord.com/api/webhooks/10/status-admin', 'status-admin-target', true),
+    (
+      second_admin_id,
+      'https://discord.com/api/webhooks/13/status-second-admin',
+      'status-second-admin-target',
+      true
+    ),
+    (
+      inactive_admin_id,
+      'https://discord.com/api/webhooks/11/status-inactive-admin',
+      'status-inactive-admin-target',
+      true
+    ),
+    (
+      disabled_admin_id,
+      'https://discord.com/api/webhooks/12/status-disabled-admin',
+      'status-disabled-admin-target',
+      true
     );
 
   INSERT INTO public.tickets (
@@ -152,7 +193,7 @@ BEGIN
       actor_id,
       category_id,
       space_id,
-      'Staff actor exclusion fixture',
+      'Staff actor status fixture',
       'REPORTER.STATUS@example.com'
     ),
     (
@@ -161,7 +202,7 @@ BEGIN
       technician_id,
       category_id,
       space_id,
-      'Reporter actor exclusion fixture',
+      'Reporter actor status fixture',
       'Reporter.Actor@Example.com'
     ),
     (
@@ -262,25 +303,43 @@ BEGIN
       space_id,
       'Disabled webhook status fixture',
       'DISABLED.WEBHOOK.REPORTER@example.com'
+    ),
+    (
+      admin_matrix_ticket_id,
+      'pending',
+      technician_id,
+      category_id,
+      space_id,
+      'Admin all-channel status matrix fixture',
+      'REPORTER.STATUS@example.com'
+    ),
+    (
+      admin_actor_ticket_id,
+      'pending',
+      technician_id,
+      category_id,
+      space_id,
+      'Admin actor status fixture',
+      'REPORTER.STATUS@example.com'
     );
 
   SELECT count(*) INTO row_count
-  FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id, actor_id);
+  FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id);
 
-  IF row_count <> 2 THEN
-    RAISE EXCEPTION 'Expected Reporter and assigned Technician eligibility rows, found %.', row_count;
+  IF row_count <> 4 THEN
+    RAISE EXCEPTION 'Expected Reporter, assigned Technician, and two Admin eligibility rows, found %.', row_count;
   END IF;
 
   SELECT count(*) INTO eligibility_count
-  FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id, actor_id);
+  FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id);
 
-  IF eligibility_count <> 2 THEN
-    RAISE EXCEPTION 'Expected an anonymous Reporter row and Technician row, found %.', eligibility_count;
+  IF eligibility_count <> 4 THEN
+    RAISE EXCEPTION 'Expected an anonymous Reporter row, Technician row, and two Admin rows, found %.', eligibility_count;
   END IF;
 
   IF NOT EXISTS (
     SELECT 1
-    FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id, actor_id)
+    FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id)
     WHERE recipient_id IS NULL
       AND recipient_kind = 'reporter'
       AND account_email IS NULL
@@ -295,7 +354,7 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id, actor_id)
+    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
     WHERE recipient_id = reporter_id
       AND account_email = 'Reporter.Status@Example.com'
       AND recipient_email = 'REPORTER.STATUS@example.com'
@@ -309,14 +368,42 @@ BEGIN
 
   IF NOT EXISTS (
     SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id, actor_id)
+    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
     WHERE recipient_id = technician_id
-      AND NOT eligible_for_email
+      AND eligible_for_email
       AND eligible_for_in_app
       AND eligible_for_social
       AND target_fingerprint = 'status-technician-target'
   ) THEN
     RAISE EXCEPTION 'Expected an active assigned Technician to resolve In-app and Social eligibility.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
+    WHERE recipient_id = admin_id
+      AND recipient_kind = 'admin'
+      AND account_email = 'Admin.Status@Example.com'
+      AND recipient_email = 'Admin.Status@Example.com'
+      AND eligible_for_in_app
+      AND eligible_for_email
+      AND eligible_for_social
+      AND target_fingerprint = 'status-admin-target'
+  ) THEN
+    RAISE EXCEPTION 'Expected an active Admin to resolve all three status channels.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
+    WHERE recipient_id = second_admin_id
+      AND recipient_kind = 'admin'
+      AND eligible_for_in_app
+      AND eligible_for_email
+      AND eligible_for_social
+      AND target_fingerprint = 'status-second-admin-target'
+  ) THEN
+    RAISE EXCEPTION 'Expected every active Admin to resolve status eligibility.';
   END IF;
 
   CREATE OR REPLACE FUNCTION public.invoke_notification_delivery(p_delivery_id UUID)
@@ -341,11 +428,11 @@ BEGIN
   SELECT count(*) INTO row_count
   FROM public.notifications
   WHERE ticket_id = all_channel_ticket_id
-    AND recipient_id IN (reporter_id, technician_id)
+    AND recipient_id IN (reporter_id, technician_id, admin_id, second_admin_id)
     AND event_type = 'in_progress';
 
-  IF row_count <> 2 THEN
-    RAISE EXCEPTION 'Expected Reporter and Technician In-app status rows, found %.', row_count;
+  IF row_count <> 4 THEN
+    RAISE EXCEPTION 'Expected Reporter, Technician, and two Admin In-app status rows, found %.', row_count;
   END IF;
 
   SELECT count(*) INTO row_count
@@ -354,8 +441,8 @@ BEGIN
     AND channel = 'email'
     AND event_type = 'in_progress';
 
-  IF row_count <> 1 THEN
-    RAISE EXCEPTION 'Expected only the Reporter Email status row, found %.', row_count;
+  IF row_count <> 4 THEN
+    RAISE EXCEPTION 'Expected Reporter, Technician, and two Admin Email status rows, found %.', row_count;
   END IF;
 
   SELECT count(*) INTO row_count
@@ -363,33 +450,79 @@ BEGIN
   WHERE ticket_id = all_channel_ticket_id
     AND channel = 'social'
     AND event_type = 'in_progress'
-    AND target_fingerprint IN ('status-reporter-target', 'status-technician-target');
+    AND target_fingerprint IN (
+      'status-reporter-target', 'status-technician-target',
+      'status-admin-target', 'status-second-admin-target'
+    );
 
-  IF row_count <> 2 THEN
-    RAISE EXCEPTION 'Expected Reporter and Technician Social status rows, found %.', row_count;
+  IF row_count <> 4 THEN
+    RAISE EXCEPTION 'Expected Reporter, Technician, and two Admin Social status rows, found %.', row_count;
   END IF;
+
+  UPDATE public.tickets SET status = 'in_progress' WHERE id = admin_matrix_ticket_id;
+  UPDATE public.tickets SET status = 'completed' WHERE id = admin_matrix_ticket_id;
+  UPDATE public.tickets SET status = 'closed' WHERE id = admin_matrix_ticket_id;
+  UPDATE public.tickets SET status = 'in_progress' WHERE id = admin_matrix_ticket_id;
+  UPDATE public.tickets SET status = 'pending' WHERE id = admin_matrix_ticket_id;
+  UPDATE public.tickets SET status = 'cancelled' WHERE id = admin_matrix_ticket_id;
+
+  SELECT count(*) INTO row_count
+  FROM public.notifications
+  WHERE ticket_id = admin_matrix_ticket_id
+    AND recipient_id IN (admin_id, second_admin_id)
+    AND event_type IN ('in_progress', 'completed', 'closed', 'pending', 'cancelled');
+
+  IF row_count <> 12 THEN
+    RAISE EXCEPTION 'Expected both Admins to receive In-app rows for every status transition, found %.', row_count;
+  END IF;
+
+  SELECT count(*) INTO row_count
+  FROM public.notification_log
+  WHERE ticket_id = admin_matrix_ticket_id
+    AND channel = 'email'
+    AND recipient_email IN ('admin.status@example.com', 'second.admin.status@example.com')
+    AND event_type IN ('in_progress', 'completed', 'closed', 'pending', 'cancelled');
+
+  IF row_count <> 12 THEN
+    RAISE EXCEPTION 'Expected both Admins to receive Email rows for every status transition, found %.', row_count;
+  END IF;
+
+  SELECT count(*) INTO row_count
+  FROM public.notification_log
+  WHERE ticket_id = admin_matrix_ticket_id
+    AND channel = 'social'
+    AND target_fingerprint IN ('status-admin-target', 'status-second-admin-target')
+    AND event_type IN ('in_progress', 'completed', 'closed', 'pending', 'cancelled');
+
+  IF row_count <> 12 THEN
+    RAISE EXCEPTION 'Expected both Admins to receive Social rows for every status transition, found %.', row_count;
+  END IF;
+
+  UPDATE public.profiles
+  SET notification_preferences = jsonb_build_object('ticket_status', false)
+  WHERE id IN (admin_id, second_admin_id);
 
   UPDATE public.tickets
   SET status = 'in_progress'
   WHERE id = actor_ticket_id;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notifications
     WHERE ticket_id = actor_ticket_id
       AND recipient_id = actor_id
   ) THEN
-    RAISE EXCEPTION 'Expected the staff actor to be excluded from In-app status eligibility.';
+    RAISE EXCEPTION 'Expected the staff actor In-app status row.';
   END IF;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notification_log
     WHERE ticket_id = actor_ticket_id
       AND channel = 'social'
       AND target_fingerprint = 'status-actor-target'
   ) THEN
-    RAISE EXCEPTION 'Expected the staff actor Social target to be excluded.';
+    RAISE EXCEPTION 'Expected the staff actor Social status row.';
   END IF;
 
   SELECT count(*) INTO row_count
@@ -402,27 +535,33 @@ BEGIN
     RAISE EXCEPTION 'Expected the Reporter Email despite the staff actor, found %.', row_count;
   END IF;
 
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub', reporter_actor_id::text, 'role', 'authenticated')::text,
+    true
+  );
+
   UPDATE public.tickets
   SET status = 'in_progress'
   WHERE id = reporter_actor_ticket_id;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notifications
     WHERE ticket_id = reporter_actor_ticket_id
       AND recipient_id = reporter_actor_id
   ) THEN
-    RAISE EXCEPTION 'Expected the Reporter actor to be excluded from In-app status eligibility.';
+    RAISE EXCEPTION 'Expected the Reporter actor In-app status row.';
   END IF;
 
-  IF EXISTS (
+  IF NOT EXISTS (
     SELECT 1
     FROM public.notification_log
     WHERE ticket_id = reporter_actor_ticket_id
       AND channel = 'social'
       AND target_fingerprint = 'status-reporter-actor-target'
   ) THEN
-    RAISE EXCEPTION 'Expected the Reporter actor Social target to be excluded.';
+    RAISE EXCEPTION 'Expected the Reporter actor Social status row.';
   END IF;
 
   SELECT count(*) INTO row_count
@@ -434,6 +573,79 @@ BEGIN
   IF row_count <> 1 THEN
     RAISE EXCEPTION 'Expected the Reporter Email despite being the actor, found %.', row_count;
   END IF;
+
+  UPDATE public.profiles
+  SET notification_preferences = jsonb_build_object('ticket_status', true)
+  WHERE id IN (admin_id, second_admin_id);
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub', admin_id::text, 'role', 'authenticated')::text,
+    true
+  );
+
+  UPDATE public.tickets
+  SET status = 'in_progress'
+  WHERE id = admin_actor_ticket_id;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.notifications
+    WHERE ticket_id = admin_actor_ticket_id
+      AND recipient_id = admin_id
+  ) THEN
+    RAISE EXCEPTION 'Expected the Admin actor In-app status row.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.notifications
+    WHERE ticket_id = admin_actor_ticket_id
+      AND recipient_id = second_admin_id
+      AND event_type = 'in_progress'
+  ) THEN
+    RAISE EXCEPTION 'Expected the non-actor Admin In-app status row.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.notification_log
+    WHERE ticket_id = admin_actor_ticket_id
+      AND channel = 'social'
+      AND target_fingerprint = 'status-admin-target'
+  ) THEN
+    RAISE EXCEPTION 'Expected the Admin actor Social status row.';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.notification_log
+    WHERE ticket_id = admin_actor_ticket_id
+      AND channel = 'social'
+      AND target_fingerprint = 'status-second-admin-target'
+  ) THEN
+    RAISE EXCEPTION 'Expected the non-actor Admin Social status row.';
+  END IF;
+
+  SELECT count(*) INTO row_count
+  FROM public.notification_log
+  WHERE ticket_id = admin_actor_ticket_id
+    AND channel = 'email'
+    AND recipient_email IN ('admin.status@example.com', 'second.admin.status@example.com');
+
+  IF row_count <> 2 THEN
+    RAISE EXCEPTION 'Expected both Admin Emails despite one being the actor, found %.', row_count;
+  END IF;
+
+  UPDATE public.profiles
+  SET notification_preferences = jsonb_build_object('ticket_status', false)
+  WHERE id IN (admin_id, second_admin_id);
+
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub', actor_id::text, 'role', 'authenticated')::text,
+    true
+  );
 
   UPDATE public.tickets
   SET status = 'in_progress'
@@ -517,8 +729,8 @@ BEGIN
     AND channel = 'email'
     AND event_type = 'in_progress';
 
-  IF row_count <> 0 THEN
-    RAISE EXCEPTION 'Expected completed-to-in_progress to suppress Reporter email, found %.', row_count;
+  IF row_count <> 1 THEN
+    RAISE EXCEPTION 'Expected completed-to-in_progress Reporter email, found %.', row_count;
   END IF;
 
   SELECT count(*) INTO row_count
@@ -593,8 +805,8 @@ BEGIN
     AND event_type = 'in_progress'
     AND target_fingerprint IN ('status-reporter-target', 'status-technician-target');
 
-  IF row_count <> 2 THEN
-    RAISE EXCEPTION 'Expected combined status to keep both Social rows, found %.', row_count;
+  IF row_count <> 1 THEN
+    RAISE EXCEPTION 'Expected combined assignment to suppress Technician Social, found %.', row_count;
   END IF;
 
   UPDATE public.tickets
@@ -702,8 +914,8 @@ BEGIN
     AND event_type = 'completed'
     AND channel = 'email';
 
-  IF row_count <> 1 THEN
-    RAISE EXCEPTION 'Expected only the Reporter Completed Email, found %.', row_count;
+  IF row_count <> 2 THEN
+    RAISE EXCEPTION 'Expected Reporter and Technician Completed Emails, found %.', row_count;
   END IF;
 
   SELECT count(*) INTO row_count
@@ -736,8 +948,8 @@ BEGIN
     AND event_type = 'closed'
     AND channel = 'email';
 
-  IF row_count <> 1 THEN
-    RAISE EXCEPTION 'Expected only the Reporter Closed Email, found %.', row_count;
+  IF row_count <> 2 THEN
+    RAISE EXCEPTION 'Expected Reporter and Technician Closed Emails, found %.', row_count;
   END IF;
 
   SELECT count(*) INTO row_count
@@ -760,8 +972,8 @@ BEGIN
     AND event_type = 'pending'
     AND recipient_id = technician_id;
 
-  IF row_count <> 1 THEN
-    RAISE EXCEPTION 'Expected only the Technician In-app Pending row, found %.', row_count;
+  IF row_count <> 2 THEN
+    RAISE EXCEPTION 'Expected Reporter and Technician In-app Pending rows, found %.', row_count;
   END IF;
 
   SELECT count(*) INTO row_count
@@ -770,17 +982,28 @@ BEGIN
     AND event_type = 'pending'
     AND recipient_id = reporter_id;
 
-  IF row_count <> 0 THEN
-    RAISE EXCEPTION 'Expected no Reporter In-app Pending row, found %.', row_count;
+  IF row_count <> 1 THEN
+    RAISE EXCEPTION 'Expected the Reporter In-app Pending row, found %.', row_count;
   END IF;
 
-  IF EXISTS (
-    SELECT 1
-    FROM public.notification_log
-    WHERE ticket_id = pending_ticket_id
-      AND event_type = 'pending'
-  ) THEN
-    RAISE EXCEPTION 'Expected no Pending Deliveries.';
+  SELECT count(*) INTO row_count
+  FROM public.notification_log
+  WHERE ticket_id = pending_ticket_id
+    AND event_type = 'pending'
+    AND channel = 'email';
+
+  IF row_count <> 2 THEN
+    RAISE EXCEPTION 'Expected Reporter and Technician Pending Emails, found %.', row_count;
+  END IF;
+
+  SELECT count(*) INTO row_count
+  FROM public.notification_log
+  WHERE ticket_id = pending_ticket_id
+    AND event_type = 'pending'
+    AND channel = 'social';
+
+  IF row_count <> 2 THEN
+    RAISE EXCEPTION 'Expected Reporter and Technician Pending Social rows, found %.', row_count;
   END IF;
 
   UPDATE public.tickets
@@ -803,8 +1026,8 @@ BEGIN
     AND event_type = 'cancelled'
     AND channel = 'email';
 
-  IF row_count <> 1 THEN
-    RAISE EXCEPTION 'Expected only the Reporter Cancelled Email, found %.', row_count;
+  IF row_count <> 2 THEN
+    RAISE EXCEPTION 'Expected Reporter and Technician Cancelled Emails, found %.', row_count;
   END IF;
 
   SELECT count(*) INTO row_count
@@ -835,8 +1058,8 @@ BEGIN
   WHERE ticket_id = disabled_webhook_ticket_id
     AND channel = 'email';
 
-  IF row_count <> 1 THEN
-    RAISE EXCEPTION 'Expected the Reporter Email despite disabled webhooks, found %.', row_count;
+  IF row_count <> 2 THEN
+    RAISE EXCEPTION 'Expected Reporter and Technician Emails despite disabled webhooks, found %.', row_count;
   END IF;
 
   IF EXISTS (
@@ -848,8 +1071,8 @@ BEGIN
     RAISE EXCEPTION 'Expected disabled webhooks to suppress Social Deliveries.';
   END IF;
 
-  IF has_function_privilege('anon', 'public.resolve_ticket_status_eligibility(UUID, UUID)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.resolve_ticket_status_eligibility(UUID, UUID)', 'EXECUTE') THEN
+  IF has_function_privilege('anon', 'public.resolve_ticket_status_eligibility(UUID)', 'EXECUTE')
+    OR has_function_privilege('authenticated', 'public.resolve_ticket_status_eligibility(UUID)', 'EXECUTE') THEN
     RAISE EXCEPTION 'Ticket status eligibility must not be public.';
   END IF;
 END

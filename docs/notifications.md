@@ -16,7 +16,7 @@ Issue #209 讓個人設定綁定一個自己的 Discord Webhook。Database 沿�
 
 Sender 是獨立的 `send-ticket-social`，同樣只接受內部 service secret。它 claim Social Delivery，用 `resolve_social_notification_target` 解析 target 對應、active、enabled 且事件偏好啟用的 Account，再 POST Discord Webhook，訊息為純繁中文字（短編號、狀態、類別、地點、更新時間、追蹤連結）並固定 `allowed_mentions.parse = []`；Discord 429/5xx 與網路錯誤沿用既有持久重試，其他 4xx 為 terminal failure。
 
-收件規則沿用 In-app Notification：新 Ticket 送 active Admin 與訂閱該 Category 的 active Technician，狀態變更送 assigned Technician 與登入 Reporter，操作者皆排除；匿名報修者只走 Email，不會產生 Social Delivery。
+收件規則沿用 In-app Notification：新 Ticket 送 active Admin 與訂閱該 Category 的 active Technician，狀態變更送 assigned Technician、登入 Reporter 與 active Admin。狀態與指派通知三個通道皆不排除操作者。匿名報修者只走 Email，不會產生 Social Delivery。
 
 ## 必要 secrets
 

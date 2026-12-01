@@ -1,6 +1,8 @@
 export const TICKET_NOTIFICATION_EVENTS = [
   "new_ticket",
   "report_submitted",
+  "assigned",
+  "pending",
   "in_progress",
   "completed",
   "closed",

@@ -11,7 +11,7 @@ A separate social queue would duplicate claim, retry, and failure handling. Publ
 - The Notification Queue records its channel and an irreversible target fingerprint. Email rows keep their existing recipient semantics; Social rows represent one Ticket event plus one private Discord target, not one Account.
 - `social_webhooks` stores at most one Webhook per Account as service-only data, together with the target fingerprint. Several Accounts may bind the same Target. At send time, the Social Edge Function resolves an active Account whose Webhook is enabled, whose event preference is enabled, and whose target fingerprint matches the queued Delivery.
 - Saving a Webhook requires a successful Discord test POST, HTTPS Discord webhook validation, and per-Account rate limiting; the URL is never read by ordinary account or admin surfaces.
-- Social recipients mirror In-app Notification recipients: active Admins and subscribed active Technicians for new Tickets, plus the assigned Technician and logged-in Reporter for status changes; the actor is excluded.
+- Social recipients mirror In-app Notification recipients: active Admins and subscribed active Technicians for new Tickets, plus the assigned Technician and logged-in Reporter for status changes; status actors are not excluded.
 - The existing `ticketStatus`/`newTicket` Notification Preferences still gate events, while a default-off Social Notification Switch gates only this channel.
 - Discord messages use plain text without Reporter contact details or full descriptions, and disable all `@here`, `@everyone`, and user mentions.
 - Binding attempts use a service-only fixed 15-minute window with a maximum of five attempts per Account, enforced by an atomic SQL RPC.
