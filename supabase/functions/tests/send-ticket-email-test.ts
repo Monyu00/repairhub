@@ -71,7 +71,7 @@ test("renders the in-progress Email with sender, tracking URL, and stable idempo
   assert.equal(message.replyTo, "support@example.com");
   assert.equal(message.to, "reporter@example.com");
   assert.equal(message.subject, "【南臺校園維修通報系統】案件 #12345678 已開始維修");
-  assert.equal(message.idempotencyKey, `repairhub:ticket:${TICKET_ID}:in_progress:1761208200`);
+  assert.equal(message.idempotencyKey, "repairhub:delivery:delivery-1");
   assert.match(message.html, /#12345678/);
   assert.match(message.html, /維修中/);
   assert.match(message.html, /空調/);
@@ -93,7 +93,7 @@ test("bounds the new-ticket description and excludes Reporter contact details", 
   assert.doesNotMatch(message.html, /reporter@example\.com/);
   assert.doesNotMatch(message.html, /reporter-phone/);
   assert.match(message.text, /問題描述：三樓會議室冷氣無法啟動/);
-  assert.equal(message.idempotencyKey, `repairhub:ticket:${TICKET_ID}:new_ticket:1761208200`);
+  assert.equal(message.idempotencyKey, "repairhub:delivery:delivery-1");
 });
 
 test("renders submission confirmation with the Reporter idempotency key", () => {
@@ -104,7 +104,7 @@ test("renders submission confirmation with the Reporter idempotency key", () => 
   assert.equal(message.subject, "【南臺校園維修通報系統】報修已收到 #12345678");
   assert.match(message.html, /您的報修已成功送出/);
   assert.match(message.text, /您的報修已成功送出，我們會盡快安排人員處理。/);
-  assert.equal(message.idempotencyKey, `repairhub:ticket:${TICKET_ID}:report_submitted`);
+  assert.equal(message.idempotencyKey, "repairhub:delivery:delivery-1");
 });
 
 test("keeps completion, closure, and cancellation Email copy unchanged", () => {
@@ -136,14 +136,15 @@ test("renders assignment and return-to-pending Email copy", () => {
   }
 });
 
-test("uses a new idempotency key when a reopened Ticket completes again", () => {
+test("keys retries by delivery while keeping recipient deliveries independent", () => {
   const first = buildMessage("completed", {
-    eventKey: `ticket:${TICKET_ID}:completed:1761208200`,
+    id: "delivery-1",
   });
   const second = buildMessage("completed", {
-    eventKey: `ticket:${TICKET_ID}:completed:1761211800`,
+    id: "delivery-2",
   });
 
+  assert.equal(first.idempotencyKey, "repairhub:delivery:delivery-1");
   assert.notEqual(first.idempotencyKey, second.idempotencyKey);
 });
 

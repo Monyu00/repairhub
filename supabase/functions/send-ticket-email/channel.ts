@@ -49,7 +49,7 @@ export function createEmailChannel(
       replyTo: options.replyTo,
       to: delivery.recipientEmail,
       ...renderTicketEmail({ ...ticketData, trackingUrl }, eventType),
-      idempotencyKey: `repairhub:${delivery.eventKey}`,
+      idempotencyKey: `repairhub:delivery:${delivery.id}`,
     }),
   };
 }
