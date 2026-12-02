@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
@@ -208,7 +208,15 @@ export function ReportForm({
         </div>
       </div>
 
-      <form ref={formRef} action={formAction} className="space-y-6">
+      <form
+        ref={formRef}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const formData = new FormData(event.currentTarget);
+          startTransition(() => formAction(formData));
+        }}
+        className="space-y-6"
+      >
         {state.error && !state.duplicateHints?.length && (
           <div className="border-destructive/30 bg-destructive/10 text-foreground flex items-center gap-2.5 rounded-lg border p-3.5 text-sm">
             <AlertCircleIcon className="text-destructive size-4 shrink-0" />
