@@ -3,7 +3,9 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { TURNSTILE_ERROR_MESSAGE } from "@/lib/turnstile";
 import { getSession } from "@/server/auth/session";
+import { findDuplicateHints, hasUnconfirmedDuplicateHints } from "@/server/tickets/duplicate-hints";
 import { type CreateTicketFieldKey, createTicket } from "@/server/tickets/lifecycle";
+import type { TicketRecord } from "@/server/tickets/query";
 import { verifyTurnstileToken } from "@/server/turnstile";
 
 export type FormState = {
@@ -11,9 +13,10 @@ export type FormState = {
   ticketId?: string;
   error?: string;
   fieldErrors?: Partial<Record<CreateTicketFieldKey, string>>;
+  duplicateHints?: TicketRecord[];
 };
 
-export async function submitReport(_prevState: FormState, formData: FormData): Promise<FormState> {
+export async function submitReport(previousState: FormState, formData: FormData): Promise<FormState> {
   try {
     const captchaToken = formData.get("cf-turnstile-response")?.toString() ?? "";
     if (!(await verifyTurnstileToken(captchaToken))) {
@@ -30,18 +33,35 @@ export async function submitReport(_prevState: FormState, formData: FormData): P
       // ignore malformed photos json
     }
 
+    const supabase = createAdminClient();
+    const categoryId = formData.get("category_id")?.toString() ?? "";
+    const buildingId = formData.get("building_id")?.toString() ?? "";
+    const spaceId = formData.get("space_id")?.toString() ?? "";
+    const equipmentId = formData.get("equipment_id")?.toString() || null;
+    const duplicateHints = await findDuplicateHints(supabase, { categoryId, buildingId, spaceId, equipmentId });
+    const confirmedNoDuplicate = formData.get("confirmed_no_duplicate") === "on";
+
+    if (
+      duplicateHints.length > 0 &&
+      (!confirmedNoDuplicate || hasUnconfirmedDuplicateHints(duplicateHints, previousState.duplicateHints))
+    ) {
+      return {
+        success: false,
+        error: "發現可能的重複報修",
+        duplicateHints,
+      };
+    }
+
     const session = await getSession();
     const authenticatedUser = session?.userId
       ? { id: session.userId, email: session.email, displayName: session.displayName }
       : null;
 
-    const supabase = createAdminClient();
-
     const result = await createTicket(supabase, {
-      categoryId: formData.get("category_id")?.toString() ?? "",
-      buildingId: formData.get("building_id")?.toString() ?? "",
-      spaceId: formData.get("space_id")?.toString() ?? "",
-      equipmentId: formData.get("equipment_id")?.toString() || null,
+      categoryId,
+      buildingId,
+      spaceId,
+      equipmentId,
       equipmentName: formData.get("equipment_name")?.toString() || null,
       description: formData.get("description")?.toString() ?? "",
       reporterName: formData.get("reporter_name")?.toString() ?? "",

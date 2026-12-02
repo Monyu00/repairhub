@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { LocationCatalogBuilding } from "@/lib/locations";
 
 import { type FormState, submitReport } from "../actions";
+import { DuplicateHintsDialog } from "./duplicate-hints";
 import { PhotoUpload } from "./photo-upload";
 import { applyFieldErrors, errorIdForField } from "./report-form-errors";
 
@@ -92,6 +93,8 @@ export function ReportForm({
   const [selectedBuildingId, setSelectedBuildingId] = useState<string>(defaultBuildingId);
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>(defaultSpaceId);
   const [equipmentSelection, setEquipmentSelection] = useState<string>(defaultEquipmentId);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [customEquipmentName, setCustomEquipmentName] = useState<string>("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [state, formAction, isPending] = useActionState(submitReport, initialState);
@@ -119,6 +122,14 @@ export function ReportForm({
 
     setCaptchaToken(null);
     turnstileRef.current?.reset();
+  }, [state]);
+
+  useEffect(() => {
+    if (state.duplicateHints?.length) {
+      setDuplicateDialogOpen(true);
+    } else {
+      setDuplicateDialogOpen(false);
+    }
   }, [state]);
 
   // Server-returned field errors are rendered after the state update, so link and focus them here.
@@ -150,6 +161,15 @@ export function ReportForm({
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
+
+  const submitForm = (confirmNoDuplicate = false) => {
+    const form = formRef.current;
+    if (!form || isPending || !captchaToken) return;
+
+    const formData = new FormData(form);
+    if (confirmNoDuplicate) formData.set("confirmed_no_duplicate", "on");
+    startTransition(() => formAction(formData));
+  };
 
   const handleBuildingChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newBuildingId = e.target.value;
@@ -197,8 +217,15 @@ export function ReportForm({
         </div>
       </div>
 
-      <form ref={formRef} action={formAction} className="space-y-6">
-        {state.error && (
+      <form
+        ref={formRef}
+        onSubmit={(event) => {
+          event.preventDefault();
+          submitForm();
+        }}
+        className="space-y-6"
+      >
+        {state.error && !state.duplicateHints?.length && (
           <div className="border-destructive/30 bg-destructive/10 text-foreground flex items-center gap-2.5 rounded-lg border p-3.5 text-sm">
             <AlertCircleIcon className="text-destructive size-4 shrink-0" />
             <span>{state.error}</span>
@@ -208,7 +235,6 @@ export function ReportForm({
         {/* Hidden inputs for equipment tracking */}
         <input type="hidden" name="equipment_id" value={finalEquipmentId} />
         <input type="hidden" name="equipment_name" value={finalEquipmentName} />
-
         {/* Location (Building & Space) */}
         <div className="space-y-4">
           <Field data-invalid={!!state.fieldErrors?.building_id}>
@@ -323,6 +349,10 @@ export function ReportForm({
           <NativeSelect
             id="category_id"
             name="category_id"
+            value={selectedCategoryId}
+            onChange={(e) => {
+              setSelectedCategoryId(e.target.value);
+            }}
             aria-invalid={!!state.fieldErrors?.category_id}
             aria-describedby={state.fieldErrors?.category_id ? errorIdForField("category_id") : undefined}
             className="w-full"
@@ -437,6 +467,17 @@ export function ReportForm({
           )}
         </Button>
       </form>
+
+      <DuplicateHintsDialog
+        hints={state.duplicateHints ?? []}
+        open={duplicateDialogOpen}
+        canSubmit={Boolean(captchaToken) && !isPending}
+        onOpenChange={setDuplicateDialogOpen}
+        onSubmitAnyway={() => {
+          setDuplicateDialogOpen(false);
+          submitForm(true);
+        }}
+      />
     </div>
   );
 }

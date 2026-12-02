@@ -168,6 +168,10 @@ _Avoid_: Resolution, completion (completion means repair is done, not that the t
 The act of a reporter returning a completed ticket back to in-progress when the repair is incomplete or the issue persists.
 _Avoid_: Reject, refile, renew
 
+**Duplicate Hint**:
+A candidate existing **Ticket** that may describe the same unresolved issue as a new report. It is advisory; the **Reporter** decides whether to open another **Ticket**.
+_Avoid_: Duplicate ticket, duplicate report, similar ticket
+
 **Return to Pending**:
 An admin resetting an in-progress ticket back to pending status and clearing its assigned technician so it can be claimed or assigned again.
 _Avoid_: Unassign, reset, withdraw

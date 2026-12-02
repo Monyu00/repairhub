@@ -65,6 +65,7 @@ export interface QueryTicketsOptions {
   status?: TicketStatus | TicketStatus[];
   categoryId?: string | string[];
   spaceId?: string;
+  equipmentId?: string;
   buildingId?: string;
   assignedTo?: string;
   reporterEmail?: string;
@@ -221,6 +222,7 @@ export async function queryTickets(
     status,
     categoryId,
     spaceId,
+    equipmentId,
     buildingId,
     assignedTo,
     reporterEmail,
@@ -235,6 +237,7 @@ export async function queryTickets(
   const hasInvalidIdentifier =
     (id ? !isUuid(id) : false) ||
     (spaceId ? !isUuid(spaceId) : false) ||
+    (equipmentId ? !isUuid(equipmentId) : false) ||
     (assignedTo && assignedTo !== "all" ? !isUuid(assignedTo) : false) ||
     (buildingId && buildingId !== "all" ? !isUuid(buildingId) : false);
 
@@ -332,6 +335,10 @@ export async function queryTickets(
 
   if (spaceId) {
     query = query.eq("space_id", spaceId);
+  }
+
+  if (equipmentId) {
+    query = query.eq("equipment_id", equipmentId);
   }
 
   if (buildingId && buildingId !== "all") {

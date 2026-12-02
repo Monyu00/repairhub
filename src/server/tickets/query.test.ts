@@ -75,3 +75,25 @@ test("queryTickets filters by building without unsupported embedded OR", async (
   assert.equal(params.get("space.building_id"), `eq.${buildingId}`);
   assert.equal(params.get("or"), "(building.not.is.null,space.not.is.null)");
 });
+
+test("queryTickets filters by Equipment", async () => {
+  const equipmentId = "00000000-0000-4000-8000-000000000002";
+  const requests: string[] = [];
+  const supabase = createClient("http://localhost", "test-key", {
+    global: {
+      fetch: async (input) => {
+        requests.push(input.toString());
+        return new Response("[]", {
+          headers: { "content-range": "*/0", "content-type": "application/json" },
+        });
+      },
+    },
+  }) as unknown as SupabaseClient<Database>;
+
+  const result = await queryTickets(supabase, { equipmentId, viewerContext: viewer });
+
+  assert.deepEqual(result, { tickets: [], totalCount: 0 });
+  assert.equal(requests.length, 1);
+  const params = new URL(requests[0]).searchParams;
+  assert.equal(params.get("equipment_id"), `eq.${equipmentId}`);
+});
