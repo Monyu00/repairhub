@@ -16,6 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { LocationCatalogBuilding } from "@/lib/locations";
 
 import { type FormState, submitReport } from "../actions";
+import { DuplicateHints } from "./duplicate-hints";
 import { PhotoUpload } from "./photo-upload";
 import { applyFieldErrors, errorIdForField } from "./report-form-errors";
 
@@ -92,6 +93,8 @@ export function ReportForm({
   const [selectedBuildingId, setSelectedBuildingId] = useState<string>(defaultBuildingId);
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>(defaultSpaceId);
   const [equipmentSelection, setEquipmentSelection] = useState<string>(defaultEquipmentId);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
+  const [confirmedNoDuplicate, setConfirmedNoDuplicate] = useState(false);
   const [customEquipmentName, setCustomEquipmentName] = useState<string>("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [state, formAction, isPending] = useActionState(submitReport, initialState);
@@ -119,6 +122,12 @@ export function ReportForm({
 
     setCaptchaToken(null);
     turnstileRef.current?.reset();
+  }, [state]);
+
+  useEffect(() => {
+    if (state.duplicateHints?.length) {
+      setConfirmedNoDuplicate(false);
+    }
   }, [state]);
 
   // Server-returned field errors are rendered after the state update, so link and focus them here.
@@ -157,6 +166,7 @@ export function ReportForm({
     setSelectedSpaceId("");
     setEquipmentSelection("");
     setCustomEquipmentName("");
+    setConfirmedNoDuplicate(false);
   };
 
   const handleSpaceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -164,6 +174,7 @@ export function ReportForm({
     setSelectedSpaceId(newSpaceId);
     setEquipmentSelection("");
     setCustomEquipmentName("");
+    setConfirmedNoDuplicate(false);
   };
 
   // Determine final equipment values for form submission
@@ -198,12 +209,20 @@ export function ReportForm({
       </div>
 
       <form ref={formRef} action={formAction} className="space-y-6">
-        {state.error && (
+        {state.error && !state.duplicateHints?.length && (
           <div className="border-destructive/30 bg-destructive/10 text-foreground flex items-center gap-2.5 rounded-lg border p-3.5 text-sm">
             <AlertCircleIcon className="text-destructive size-4 shrink-0" />
             <span>{state.error}</span>
           </div>
         )}
+
+        {state.duplicateHints?.length ? (
+          <DuplicateHints
+            hints={state.duplicateHints}
+            confirmed={confirmedNoDuplicate}
+            onConfirmedChange={setConfirmedNoDuplicate}
+          />
+        ) : null}
 
         {/* Hidden inputs for equipment tracking */}
         <input type="hidden" name="equipment_id" value={finalEquipmentId} />
@@ -276,6 +295,7 @@ export function ReportForm({
                   value={equipmentSelection}
                   onChange={(e) => {
                     setEquipmentSelection(e.target.value);
+                    setConfirmedNoDuplicate(false);
                     if (e.target.value !== "__custom__") {
                       setCustomEquipmentName("");
                     }
@@ -323,6 +343,11 @@ export function ReportForm({
           <NativeSelect
             id="category_id"
             name="category_id"
+            value={selectedCategoryId}
+            onChange={(e) => {
+              setSelectedCategoryId(e.target.value);
+              setConfirmedNoDuplicate(false);
+            }}
             aria-invalid={!!state.fieldErrors?.category_id}
             aria-describedby={state.fieldErrors?.category_id ? errorIdForField("category_id") : undefined}
             className="w-full"
