@@ -19,5 +19,6 @@ test("Ticket ID link exposes a single focus target with the shared focus ring", 
   const html = renderToStaticMarkup(node);
 
   assert.equal((html.match(/<a\b/g) ?? []).length, 1);
-  assert.match(html, /focus-visible:ring-2 focus-visible:ring-ring/);
+  assert.match(html, /focus-visible:ring-2/);
+  assert.match(html, /focus-visible:ring-ring/);
 });
