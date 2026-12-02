@@ -16,7 +16,7 @@ export type FormState = {
   duplicateHints?: TicketRecord[];
 };
 
-export async function submitReport(_prevState: FormState, formData: FormData): Promise<FormState> {
+export async function submitReport(previousState: FormState, formData: FormData): Promise<FormState> {
   try {
     const captchaToken = formData.get("cf-turnstile-response")?.toString() ?? "";
     if (!(await verifyTurnstileToken(captchaToken))) {
@@ -39,18 +39,11 @@ export async function submitReport(_prevState: FormState, formData: FormData): P
     const spaceId = formData.get("space_id")?.toString() ?? "";
     const equipmentId = formData.get("equipment_id")?.toString() || null;
     const duplicateHints = await findDuplicateHints(supabase, { categoryId, buildingId, spaceId, equipmentId });
-    const confirmedDuplicateHintIds =
-      formData
-        .get("confirmed_duplicate_hint_ids")
-        ?.toString()
-        .split(",")
-        .map((id) => id.trim())
-        .filter(Boolean) ?? [];
     const confirmedNoDuplicate = formData.get("confirmed_no_duplicate") === "on";
 
     if (
       duplicateHints.length > 0 &&
-      (!confirmedNoDuplicate || hasUnconfirmedDuplicateHints(duplicateHints, confirmedDuplicateHintIds))
+      (!confirmedNoDuplicate || hasUnconfirmedDuplicateHints(duplicateHints, previousState.duplicateHints))
     ) {
       return {
         success: false,

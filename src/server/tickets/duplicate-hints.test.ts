@@ -103,10 +103,24 @@ test("finds Building Duplicate Hints when no Space is selected", async () => {
 });
 
 test("requires confirmation again when Duplicate Hints change", () => {
-  const hints = [{ id: "ticket-1" }, { id: "ticket-2" }] as Parameters<typeof hasUnconfirmedDuplicateHints>[0];
+  const hint = (id: string, status: string, description: string) =>
+    ({
+      id,
+      status,
+      description,
+      category: { id: "category-1", name: "Equipment" },
+      building: { id: "building-1", name: "Building", code: "B" },
+      space: null,
+    }) as unknown as Parameters<typeof hasUnconfirmedDuplicateHints>[0][number];
+  const hints = [hint("ticket-1", "pending", "Projector cannot start"), hint("ticket-2", "in_progress", "Sink leaks")];
+  const changedHints = [
+    hint("ticket-1", "in_progress", "Projector cannot start"),
+    hint("ticket-2", "in_progress", "Sink leaks"),
+  ];
 
   assert.equal(hasUnconfirmedDuplicateHints([], []), false);
-  assert.equal(hasUnconfirmedDuplicateHints(hints, ["ticket-1", "ticket-2"]), false);
-  assert.equal(hasUnconfirmedDuplicateHints(hints, ["ticket-1"]), true);
-  assert.equal(hasUnconfirmedDuplicateHints(hints, ["ticket-1", "ticket-2", "ticket-3"]), true);
+  assert.equal(hasUnconfirmedDuplicateHints(hints, hints), false);
+  assert.equal(hasUnconfirmedDuplicateHints(hints, undefined), true);
+  assert.equal(hasUnconfirmedDuplicateHints(hints, changedHints), true);
+  assert.equal(hasUnconfirmedDuplicateHints(hints, hints.slice(0, 1)), true);
 });

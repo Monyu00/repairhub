@@ -50,11 +50,35 @@ export async function findDuplicateHints(
   }).then((result) => result.tickets);
 }
 
-export function hasUnconfirmedDuplicateHints(hints: Array<Pick<TicketRecord, "id">>, confirmedIds: string[]): boolean {
+export function hasUnconfirmedDuplicateHints(hints: TicketRecord[], confirmedHints?: TicketRecord[]): boolean {
   if (hints.length === 0) {
     return false;
   }
 
-  const confirmed = new Set(confirmedIds);
-  return confirmed.size !== hints.length || hints.some(({ id }) => !confirmed.has(id));
+  if (confirmedHints?.length !== hints.length) {
+    return true;
+  }
+
+  return hints.some((hint, index) => duplicateHintSnapshot(hint) !== duplicateHintSnapshot(confirmedHints[index]));
+}
+
+function duplicateHintSnapshot(hint: TicketRecord): string {
+  const space = hint.space;
+  return JSON.stringify([
+    hint.id,
+    hint.status,
+    hint.description,
+    hint.category.id,
+    hint.category.name,
+    hint.building.id,
+    hint.building.name,
+    hint.building.code,
+    space?.id ?? null,
+    space?.name ?? null,
+    space?.floor ?? null,
+    space?.buildingId ?? null,
+    space?.building.id ?? null,
+    space?.building.name ?? null,
+    space?.building.code ?? null,
+  ]);
 }
