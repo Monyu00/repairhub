@@ -94,7 +94,6 @@ export function ReportForm({
   const [selectedSpaceId, setSelectedSpaceId] = useState<string>(defaultSpaceId);
   const [equipmentSelection, setEquipmentSelection] = useState<string>(defaultEquipmentId);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
-  const [confirmedNoDuplicate, setConfirmedNoDuplicate] = useState(false);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [customEquipmentName, setCustomEquipmentName] = useState<string>("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -127,7 +126,6 @@ export function ReportForm({
 
   useEffect(() => {
     if (state.duplicateHints?.length) {
-      setConfirmedNoDuplicate(false);
       setDuplicateDialogOpen(true);
     } else {
       setDuplicateDialogOpen(false);
@@ -164,11 +162,13 @@ export function ReportForm({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
 
-  const submitForm = () => {
+  const submitForm = (confirmNoDuplicate = false) => {
     const form = formRef.current;
     if (!form || isPending || !captchaToken) return;
 
-    startTransition(() => formAction(new FormData(form)));
+    const formData = new FormData(form);
+    if (confirmNoDuplicate) formData.set("confirmed_no_duplicate", "on");
+    startTransition(() => formAction(formData));
   };
 
   const handleBuildingChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -177,7 +177,6 @@ export function ReportForm({
     setSelectedSpaceId("");
     setEquipmentSelection("");
     setCustomEquipmentName("");
-    setConfirmedNoDuplicate(false);
   };
 
   const handleSpaceChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -185,7 +184,6 @@ export function ReportForm({
     setSelectedSpaceId(newSpaceId);
     setEquipmentSelection("");
     setCustomEquipmentName("");
-    setConfirmedNoDuplicate(false);
   };
 
   // Determine final equipment values for form submission
@@ -237,8 +235,6 @@ export function ReportForm({
         {/* Hidden inputs for equipment tracking */}
         <input type="hidden" name="equipment_id" value={finalEquipmentId} />
         <input type="hidden" name="equipment_name" value={finalEquipmentName} />
-        {confirmedNoDuplicate && <input type="hidden" name="confirmed_no_duplicate" value="on" />}
-
         {/* Location (Building & Space) */}
         <div className="space-y-4">
           <Field data-invalid={!!state.fieldErrors?.building_id}>
@@ -306,7 +302,6 @@ export function ReportForm({
                   value={equipmentSelection}
                   onChange={(e) => {
                     setEquipmentSelection(e.target.value);
-                    setConfirmedNoDuplicate(false);
                     if (e.target.value !== "__custom__") {
                       setCustomEquipmentName("");
                     }
@@ -357,7 +352,6 @@ export function ReportForm({
             value={selectedCategoryId}
             onChange={(e) => {
               setSelectedCategoryId(e.target.value);
-              setConfirmedNoDuplicate(false);
             }}
             aria-invalid={!!state.fieldErrors?.category_id}
             aria-describedby={state.fieldErrors?.category_id ? errorIdForField("category_id") : undefined}
@@ -476,14 +470,12 @@ export function ReportForm({
 
       <DuplicateHintsDialog
         hints={state.duplicateHints ?? []}
-        confirmed={confirmedNoDuplicate}
         open={duplicateDialogOpen}
         canSubmit={Boolean(captchaToken) && !isPending}
-        onConfirmedChange={setConfirmedNoDuplicate}
         onOpenChange={setDuplicateDialogOpen}
         onSubmitAnyway={() => {
           setDuplicateDialogOpen(false);
-          submitForm();
+          submitForm(true);
         }}
       />
     </div>

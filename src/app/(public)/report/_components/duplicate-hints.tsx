@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogClose,
@@ -12,26 +11,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { formatTicketLocation } from "@/lib/formatters";
 import type { TicketRecord } from "@/server/tickets/query";
 
 interface DuplicateHintsDialogProps {
   hints: TicketRecord[];
-  confirmed: boolean;
   open: boolean;
   canSubmit: boolean;
-  onConfirmedChange: (confirmed: boolean) => void;
   onOpenChange: (open: boolean) => void;
   onSubmitAnyway: () => void;
 }
 
 export function DuplicateHintsDialog({
   hints,
-  confirmed,
   open,
   canSubmit,
-  onConfirmedChange,
   onOpenChange,
   onSubmitAnyway,
 }: DuplicateHintsDialogProps) {
@@ -63,17 +57,6 @@ export function DuplicateHintsDialog({
             </li>
           ))}
         </ul>
-
-        <Field orientation="horizontal">
-          <Checkbox
-            id="confirmed_no_duplicate"
-            checked={confirmed}
-            onCheckedChange={(checked) => onConfirmedChange(checked === true)}
-          />
-          <FieldLabel htmlFor="confirmed_no_duplicate" className="font-normal">
-            我確認這不是同一個問題，仍要新增報修單
-          </FieldLabel>
-        </Field>
 
         {!canSubmit && <p className="text-muted-foreground text-xs">安全驗證完成後才能送出。</p>}
 
