@@ -16,7 +16,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { LocationCatalogBuilding } from "@/lib/locations";
 
 import { type FormState, submitReport } from "../actions";
-import { DuplicateHints } from "./duplicate-hints";
+import { DuplicateHintsDialog } from "./duplicate-hints";
 import { PhotoUpload } from "./photo-upload";
 import { applyFieldErrors, errorIdForField } from "./report-form-errors";
 
@@ -95,6 +95,7 @@ export function ReportForm({
   const [equipmentSelection, setEquipmentSelection] = useState<string>(defaultEquipmentId);
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>("");
   const [confirmedNoDuplicate, setConfirmedNoDuplicate] = useState(false);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [customEquipmentName, setCustomEquipmentName] = useState<string>("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const [state, formAction, isPending] = useActionState(submitReport, initialState);
@@ -127,6 +128,9 @@ export function ReportForm({
   useEffect(() => {
     if (state.duplicateHints?.length) {
       setConfirmedNoDuplicate(false);
+      setDuplicateDialogOpen(true);
+    } else {
+      setDuplicateDialogOpen(false);
     }
   }, [state]);
 
@@ -159,6 +163,13 @@ export function ReportForm({
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, []);
+
+  const submitForm = () => {
+    const form = formRef.current;
+    if (!form || isPending || !captchaToken) return;
+
+    startTransition(() => formAction(new FormData(form)));
+  };
 
   const handleBuildingChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newBuildingId = e.target.value;
@@ -212,8 +223,7 @@ export function ReportForm({
         ref={formRef}
         onSubmit={(event) => {
           event.preventDefault();
-          const formData = new FormData(event.currentTarget);
-          startTransition(() => formAction(formData));
+          submitForm();
         }}
         className="space-y-6"
       >
@@ -224,17 +234,10 @@ export function ReportForm({
           </div>
         )}
 
-        {state.duplicateHints?.length ? (
-          <DuplicateHints
-            hints={state.duplicateHints}
-            confirmed={confirmedNoDuplicate}
-            onConfirmedChange={setConfirmedNoDuplicate}
-          />
-        ) : null}
-
         {/* Hidden inputs for equipment tracking */}
         <input type="hidden" name="equipment_id" value={finalEquipmentId} />
         <input type="hidden" name="equipment_name" value={finalEquipmentName} />
+        {confirmedNoDuplicate && <input type="hidden" name="confirmed_no_duplicate" value="on" />}
 
         {/* Location (Building & Space) */}
         <div className="space-y-4">
@@ -470,6 +473,19 @@ export function ReportForm({
           )}
         </Button>
       </form>
+
+      <DuplicateHintsDialog
+        hints={state.duplicateHints ?? []}
+        confirmed={confirmedNoDuplicate}
+        open={duplicateDialogOpen}
+        canSubmit={Boolean(captchaToken) && !isPending}
+        onConfirmedChange={setConfirmedNoDuplicate}
+        onOpenChange={setDuplicateDialogOpen}
+        onSubmitAnyway={() => {
+          setDuplicateDialogOpen(false);
+          submitForm();
+        }}
+      />
     </div>
   );
 }
