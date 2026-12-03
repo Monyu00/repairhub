@@ -111,7 +111,9 @@ export function PasskeyManagementCard() {
     passkeyContent = <Skeleton className="h-16 w-full" />;
   } else if (passkeys.length === 0) {
     passkeyContent = (
-      <p className="text-muted-foreground rounded-lg border border-dashed p-3 text-sm">尚未註冊 Passkey。</p>
+      <p className="text-muted-foreground rounded-lg border border-dashed p-3 text-sm">
+        尚未註冊 Passkey。你可以用指紋、臉部或 PIN 快速登入；密碼仍可作為備援。
+      </p>
     );
   } else {
     passkeyContent = (

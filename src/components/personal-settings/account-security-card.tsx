@@ -21,9 +21,10 @@ import { changePasswordFormSchema } from "@/server/personal-settings/input";
 
 interface AccountSecurityCardProps {
   mustChangePassword: boolean;
+  onSaved?: (patch: { mustChangePassword: boolean }) => void;
 }
 
-export function AccountSecurityCard({ mustChangePassword }: AccountSecurityCardProps) {
+export function AccountSecurityCard({ mustChangePassword, onSaved }: AccountSecurityCardProps) {
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -53,6 +54,7 @@ export function AccountSecurityCard({ mustChangePassword }: AccountSecurityCardP
     }
 
     form.reset();
+    onSaved?.({ mustChangePassword: false });
     toast.success("密碼變更成功，請使用新密碼繼續登入。");
   }
 
@@ -103,8 +105,9 @@ export function AccountSecurityCard({ mustChangePassword }: AccountSecurityCardP
                     autoComplete="current-password"
                     disabled={loading}
                     aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.invalid ? "current-password-error" : undefined}
                   />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} id="current-password-error" />}
                 </Field>
               )}
             />
@@ -123,8 +126,9 @@ export function AccountSecurityCard({ mustChangePassword }: AccountSecurityCardP
                     autoComplete="new-password"
                     disabled={loading}
                     aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.invalid ? "new-password-error" : undefined}
                   />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} id="new-password-error" />}
                 </Field>
               )}
             />
@@ -143,8 +147,9 @@ export function AccountSecurityCard({ mustChangePassword }: AccountSecurityCardP
                     autoComplete="new-password"
                     disabled={loading}
                     aria-invalid={fieldState.invalid}
+                    aria-describedby={fieldState.invalid ? "confirm-password-error" : undefined}
                   />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} id="confirm-password-error" />}
                 </Field>
               )}
             />

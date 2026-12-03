@@ -10,7 +10,7 @@ export function CurrentLoginInfoCard({ profile }: CurrentLoginInfoCardProps) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>目前登入資訊</CardTitle>
+        <CardTitle>帳號狀態</CardTitle>
         <CardDescription>以下資訊由系統管理者維護，無法在此變更。</CardDescription>
       </CardHeader>
       <CardContent>
@@ -25,7 +25,7 @@ export function CurrentLoginInfoCard({ profile }: CurrentLoginInfoCardProps) {
           </div>
           <div className="border-border bg-muted/20 flex flex-wrap items-center justify-between gap-1 rounded-lg border p-3">
             <dt className="text-muted-foreground">帳號是否啟用</dt>
-            <dd className="text-foreground font-medium">{profile.isActive ? "已啟用" : "已停用"}</dd>
+            <dd className="text-foreground font-medium">{profile.isActive ? "啟用中" : "已停用"}</dd>
           </div>
           <div className="border-border bg-muted/20 flex flex-wrap items-center justify-between gap-1 rounded-lg border p-3">
             <dt className="text-muted-foreground">是否需變更密碼</dt>

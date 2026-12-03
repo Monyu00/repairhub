@@ -27,6 +27,8 @@ export interface MyProfile {
   role: UserRole | null;
   isActive: boolean;
   mustChangePassword: boolean;
+  isLastAdmin: boolean;
+  subscribedCategoryCount: number;
   preferences: NotificationPreferences;
   socialWebhook: { enabled: boolean } | null;
 }
@@ -52,9 +54,32 @@ export async function fetchMyProfile(): Promise<MyProfileResult> {
     return { profile: null };
   }
 
+  const admin = createAdminClient();
   let socialWebhook: { enabled: boolean } | null;
+  let subscribedCategoryCount = 0;
+  let isLastAdmin = false;
   try {
-    socialWebhook = await readSocialWebhookStatus({ admin: createAdminClient() }, session.userId);
+    socialWebhook = await readSocialWebhookStatus({ admin }, session.userId);
+    if (session.role === "technician") {
+      const { count, error } = await admin
+        .from("technician_categories")
+        .select("category_id", { count: "exact", head: true })
+        .eq("technician_id", session.userId);
+      if (error) {
+        console.error("Failed to count own Category subscriptions:", error);
+      } else {
+        subscribedCategoryCount = count ?? 0;
+      }
+    }
+
+    if (session.role === "admin") {
+      try {
+        isLastAdmin = (await countActiveAdmins(admin)) <= 1;
+      } catch (error) {
+        console.error("Failed to count active Admins:", error);
+        isLastAdmin = true;
+      }
+    }
   } catch (error) {
     console.error("Failed to load social webhook status:", error);
     return { profile: null, loadError: "無法讀取個人資料，請稍後再試" };
@@ -70,10 +95,27 @@ export async function fetchMyProfile(): Promise<MyProfileResult> {
       role: session.role,
       isActive: session.isActive,
       mustChangePassword: session.mustChangePassword,
+      isLastAdmin,
+      subscribedCategoryCount,
       preferences: session.notificationPreferences,
       socialWebhook,
     },
   };
+}
+
+async function countActiveAdmins(admin: ReturnType<typeof createAdminClient>): Promise<number> {
+  const { count, error } = await admin
+    .from("profiles")
+    .select("id", { count: "exact", head: true })
+    .eq("user_role", "admin")
+    .eq("is_active", true);
+
+  if (error) {
+    console.error("Failed to count active Admins:", error);
+    throw error;
+  }
+
+  return count ?? 0;
 }
 
 export async function bindDiscordWebhook(data: { webhookUrl: string }): Promise<ProfileResult> {
@@ -284,13 +326,8 @@ export async function deleteMyAccount(data: { currentPassword: string; captchaTo
     const admin = createAdminClient();
 
     if (session.role === "admin") {
-      const { count } = await admin
-        .from("profiles")
-        .select("id", { count: "exact", head: true })
-        .eq("user_role", "admin")
-        .eq("is_active", true);
-
-      if (!canDeleteOwnAccount({ role: session.role, activeAdminCount: count ?? 0 })) {
+      const activeAdminCount = await countActiveAdmins(admin);
+      if (!canDeleteOwnAccount({ role: session.role, activeAdminCount })) {
         return { success: false, error: "系統需要至少一位系統管理者，請先指派新的系統管理者再刪除帳號" };
       }
     }
