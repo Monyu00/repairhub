@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 
 import { Loader2, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,9 +23,17 @@ interface PersonalProfileFormProps {
   profile: MyProfile;
   onSaved: (patch: Partial<MyProfile>) => void;
   onDirtyChange?: (dirty: boolean) => void;
+  onSavedAndClosed?: () => void;
+  saveRequestCount?: number;
 }
 
-export function PersonalProfileForm({ profile, onSaved, onDirtyChange }: PersonalProfileFormProps) {
+export function PersonalProfileForm({
+  profile,
+  onSaved,
+  onDirtyChange,
+  onSavedAndClosed,
+  saveRequestCount = 0,
+}: PersonalProfileFormProps) {
   const [values, setValues] = useState({
     displayName: profile.displayName ?? "",
     department: profile.department ?? "",
@@ -37,6 +45,7 @@ export function PersonalProfileForm({ profile, onSaved, onDirtyChange }: Persona
   const [avatarPending, setAvatarPending] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
+  const lastSaveRequestRef = useRef(0);
   const [isPending, startTransition] = useTransition();
 
   useEffect(() => {
@@ -60,39 +69,73 @@ export function PersonalProfileForm({ profile, onSaved, onDirtyChange }: Persona
     onDirtyChange?.(profileDirty);
   }, [onDirtyChange, profileDirty]);
 
-  const handleSubmit = async (event: React.FormEvent) => {
-    event.preventDefault();
-
-    const parsed = profileInputSchema.safeParse(values);
-    if (!parsed.success) {
-      const nextErrors: ProfileFormErrors = {};
-      for (const issue of parsed.error.issues) {
-        const field = issue.path[0];
-        if (typeof field === "string" && !nextErrors[field as keyof ProfileFormErrors]) {
-          nextErrors[field as keyof ProfileFormErrors] = issue.message;
+  const saveProfile = useCallback(
+    ({ closeAfterSave }: { closeAfterSave: boolean }) => {
+      const parsed = profileInputSchema.safeParse(values);
+      if (!parsed.success) {
+        const nextErrors: ProfileFormErrors = {};
+        for (const issue of parsed.error.issues) {
+          const field = issue.path[0];
+          if (typeof field === "string" && !nextErrors[field as keyof ProfileFormErrors]) {
+            nextErrors[field as keyof ProfileFormErrors] = issue.message;
+          }
         }
-      }
-      setErrors(nextErrors);
-      return;
-    }
-
-    setErrors({});
-
-    startTransition(async () => {
-      const result = await updateMyProfile(parsed.data);
-      if (!result.success) {
-        toast.error("個人資料儲存失敗", { description: result.error });
+        setErrors(nextErrors);
         return;
       }
 
-      // 空字串在 server 端會存成 NULL，快照跟著正規化，切換分頁回來才與 DB 一致。
-      onSaved({
-        ...parsed.data,
-        department: parsed.data.department || null,
-        phone: parsed.data.phone || null,
+      setErrors({});
+
+      startTransition(async () => {
+        const result = await updateMyProfile(parsed.data);
+        if (!result.success) {
+          toast.error("個人資料儲存失敗", { description: result.error });
+          return;
+        }
+
+        // 空字串在 server 端會存成 NULL，快照跟著正規化，切換分頁回來才與 DB 一致。
+        onSaved({
+          ...parsed.data,
+          department: parsed.data.department || null,
+          phone: parsed.data.phone || null,
+        });
+
+        if (avatarFile) {
+          try {
+            const compressedAvatar = await compressImage(avatarFile, 256, 0.85);
+            const avatarResult = await updateMyAvatar({ imageDataUrl: compressedAvatar.base64 });
+            if (!avatarResult.success) {
+              setAvatarError(avatarResult.error ?? "頭像更新失敗");
+              toast.error("頭像更新失敗", { description: avatarResult.error });
+              return;
+            }
+            setAvatarFile(null);
+            if (avatarInputRef.current) avatarInputRef.current.value = "";
+            onSaved({ avatarUrl: avatarResult.avatarUrl ?? null });
+          } catch (error) {
+            console.error("Failed to compress selected avatar:", error);
+            setAvatarError("無法讀取選擇的圖片，請換一張試試");
+            return;
+          }
+        }
+
+        toast.success("個人資料已儲存");
+        if (closeAfterSave) onSavedAndClosed?.();
       });
-      toast.success("個人資料已儲存");
-    });
+    },
+    [avatarFile, onSaved, onSavedAndClosed, values],
+  );
+
+  useEffect(() => {
+    if (saveRequestCount !== lastSaveRequestRef.current) {
+      lastSaveRequestRef.current = saveRequestCount;
+      saveProfile({ closeAfterSave: true });
+    }
+  }, [saveProfile, saveRequestCount]);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    saveProfile({ closeAfterSave: false });
   };
 
   const updateAvatar = async () => {
@@ -290,7 +333,7 @@ export function PersonalProfileForm({ profile, onSaved, onDirtyChange }: Persona
               ) : (
                 <Save data-icon="inline-start" />
               )}
-              儲存變更
+              儲存個人資料
             </Button>
           </div>
         </form>

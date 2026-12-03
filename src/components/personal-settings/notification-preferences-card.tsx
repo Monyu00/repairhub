@@ -24,7 +24,7 @@ const NOTIFICATION_OPTIONS: Record<keyof NotificationPreferences, NotificationOp
   newTicket: {
     key: "newTicket",
     label: "我訂閱類別的新報修",
-    description: "只會送到後台指派給你的類別；未指派類別時不會收到新報修通知。",
+    description: "你訂閱的 Category 有新 Ticket 時才會傳送通知。",
   },
 };
 
@@ -36,6 +36,10 @@ interface NotificationPreferencesCardProps {
 export function NotificationPreferencesCard({ profile, onSaved }: NotificationPreferencesCardProps) {
   const [preferences, setPreferences] = useState(profile.preferences);
   const [isPending, startTransition] = useTransition();
+  const categorySubscriptionText =
+    profile.subscribedCategoryCount === 0
+      ? "目前沒有訂閱 Category，請聯絡系統管理者設定。"
+      : `你已訂閱 ${profile.subscribedCategoryCount} 個 Category。`;
   const options = visibleNotificationPreferenceKeys(profile.role).map((key) => NOTIFICATION_OPTIONS[key]);
 
   const toggle = (key: keyof NotificationPreferences, value: boolean) => {
@@ -68,7 +72,7 @@ export function NotificationPreferencesCard({ profile, onSaved }: NotificationPr
                 {option.label}
               </label>
               <p className="text-muted-foreground text-xs" id={`pref-${option.key}-description`}>
-                {option.description}
+                {option.key === "newTicket" ? `${categorySubscriptionText}${option.description}` : option.description}
               </p>
             </div>
             <Switch

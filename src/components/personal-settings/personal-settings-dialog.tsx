@@ -54,8 +54,9 @@ export function PersonalSettingsDialog({ open, onOpenChange }: PersonalSettingsD
   const [loadError, setLoadError] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const [activeTab, setActiveTab] = useState<ProfileTab>("profile");
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [hasUnsavedProfileChanges, setHasUnsavedProfileChanges] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [saveRequestCount, setSaveRequestCount] = useState(0);
 
   // 分頁切換會 unmount 子元件，子元件的 useState 只在 mount 時讀 profile；
   // 儲存後回寫快照，切走再切回才不會看到存檔前的舊值。
@@ -67,8 +68,9 @@ export function PersonalSettingsDialog({ open, onOpenChange }: PersonalSettingsD
     if (!open) return;
 
     setActiveTab("profile");
-    setHasUnsavedChanges(false);
+    setHasUnsavedProfileChanges(false);
     setConfirmDiscard(false);
+    setSaveRequestCount(0);
     startTransition(async () => {
       const result = await fetchMyProfile();
       setProfile(result.profile);
@@ -78,12 +80,16 @@ export function PersonalSettingsDialog({ open, onOpenChange }: PersonalSettingsD
   }, [open]);
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (!nextOpen && hasUnsavedChanges) {
+    if (!nextOpen && hasUnsavedProfileChanges) {
       setConfirmDiscard(true);
       return;
     }
 
     onOpenChange(nextOpen);
+  };
+
+  const handleSaveAndClose = () => {
+    onOpenChange(false);
   };
 
   let content: ReactNode;
@@ -97,7 +103,8 @@ export function PersonalSettingsDialog({ open, onOpenChange }: PersonalSettingsD
     );
   } else if (!profile) {
     content = (
-      <div className="flex flex-col gap-3">
+      <div aria-live="polite" className="flex flex-col gap-3" role="status">
+        <span className="sr-only">載入中…</span>
         <Skeleton className="h-9 w-full max-w-64" />
         <Skeleton className="h-40 w-full" />
         <Skeleton className="h-40 w-full" />
@@ -115,7 +122,13 @@ export function PersonalSettingsDialog({ open, onOpenChange }: PersonalSettingsD
         </TabsList>
 
         <TabsContent className="mt-0" value="profile">
-          <PersonalProfileForm profile={profile} onSaved={handleSaved} />
+          <PersonalProfileForm
+            onDirtyChange={setHasUnsavedProfileChanges}
+            onSaved={handleSaved}
+            onSavedAndClosed={handleSaveAndClose}
+            profile={profile}
+            saveRequestCount={saveRequestCount}
+          />
         </TabsContent>
 
         <TabsContent className="mt-0" value="notifications">
@@ -176,7 +189,16 @@ export function PersonalSettingsDialog({ open, onOpenChange }: PersonalSettingsD
             <AlertDialogAction
               onClick={(event) => {
                 event.preventDefault();
-                setHasUnsavedChanges(false);
+                setConfirmDiscard(false);
+                setSaveRequestCount((count) => count + 1);
+              }}
+            >
+              儲存後離開
+            </AlertDialogAction>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                setHasUnsavedProfileChanges(false);
                 setConfirmDiscard(false);
                 onOpenChange(false);
               }}
