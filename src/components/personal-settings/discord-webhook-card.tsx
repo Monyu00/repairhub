@@ -18,7 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Field, FieldContent, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldContent, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -36,6 +36,8 @@ interface DiscordWebhookCardProps {
 export function DiscordWebhookCard({ profile, onSaved }: DiscordWebhookCardProps) {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [enabled, setEnabled] = useState(profile.socialWebhook?.enabled ?? false);
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [switchError, setSwitchError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const isBound = profile.socialWebhook !== null;
 
@@ -44,10 +46,12 @@ export function DiscordWebhookCard({ profile, onSaved }: DiscordWebhookCardProps
       const result = await bindDiscordWebhook({ webhookUrl: webhookUrl.trim() });
 
       if (!result.success) {
+        setUrlError(result.error ?? "Discord Webhook 綁定失敗");
         toast.error("Discord Webhook 綁定失敗", { description: result.error });
         return;
       }
 
+      setUrlError(null);
       setWebhookUrl("");
       setEnabled(false);
       onSaved({ socialWebhook: { enabled: false } });
@@ -78,11 +82,13 @@ export function DiscordWebhookCard({ profile, onSaved }: DiscordWebhookCardProps
       const result = await updateDiscordWebhookEnabled({ enabled: checked });
 
       if (!result.success) {
+        setSwitchError(result.error ?? "社交通知開關更新失敗");
         setEnabled(!checked);
         toast.error("社交通知開關更新失敗", { description: result.error });
         return;
       }
 
+      setSwitchError(null);
       onSaved({ socialWebhook: { enabled: checked } });
       toast.success(checked ? "社交通知已開啟" : "社交通知已關閉");
     });
@@ -111,7 +117,11 @@ export function DiscordWebhookCard({ profile, onSaved }: DiscordWebhookCardProps
           </FieldContent>
           <Switch
             id="social-notification-switch"
-            aria-describedby="social-notification-switch-description"
+            aria-describedby={
+              switchError
+                ? `social-notification-switch-description social-notification-switch-error`
+                : "social-notification-switch-description"
+            }
             checked={enabled}
             onCheckedChange={toggle}
             disabled={!isBound || isPending}
@@ -134,6 +144,11 @@ export function DiscordWebhookCard({ profile, onSaved }: DiscordWebhookCardProps
                 <InputGroupInput
                   id="discord-webhook-url"
                   autoComplete="off"
+                  aria-describedby={
+                    urlError
+                      ? "discord-webhook-url-description discord-webhook-url-error"
+                      : "discord-webhook-url-description"
+                  }
                   inputMode="url"
                   onChange={(event) => setWebhookUrl(event.target.value)}
                   placeholder="https://discord.com/api/webhooks/..."
@@ -148,9 +163,14 @@ export function DiscordWebhookCard({ profile, onSaved }: DiscordWebhookCardProps
                   </InputGroupButton>
                 </InputGroupAddon>
               </InputGroup>
-              <FieldDescription>保存前會先送出一則測試訊息，只有成功才會更新綁定。</FieldDescription>
+              <FieldDescription id="discord-webhook-url-description">
+                保存前會先送出一則測試訊息，只有成功才會更新綁定。
+              </FieldDescription>
+              {urlError && <FieldError id="discord-webhook-url-error">{urlError}</FieldError>}
             </Field>
           </form>
+
+          {switchError && <FieldError id="social-notification-switch-error">{switchError}</FieldError>}
 
           {isBound ? (
             <AlertDialog>

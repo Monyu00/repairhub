@@ -27,6 +27,7 @@ export interface MyProfile {
   role: UserRole | null;
   isActive: boolean;
   mustChangePassword: boolean;
+  isLastAdmin: boolean;
   preferences: NotificationPreferences;
   socialWebhook: { enabled: boolean } | null;
 }
@@ -53,8 +54,17 @@ export async function fetchMyProfile(): Promise<MyProfileResult> {
   }
 
   let socialWebhook: { enabled: boolean } | null;
+  let isLastAdmin = false;
   try {
     socialWebhook = await readSocialWebhookStatus({ admin: createAdminClient() }, session.userId);
+    if (session.role === "admin") {
+      const { count } = await createAdminClient()
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("user_role", "admin")
+        .eq("is_active", true);
+      isLastAdmin = (count ?? 0) <= 1;
+    }
   } catch (error) {
     console.error("Failed to load social webhook status:", error);
     return { profile: null, loadError: "無法讀取個人資料，請稍後再試" };
@@ -70,6 +80,7 @@ export async function fetchMyProfile(): Promise<MyProfileResult> {
       role: session.role,
       isActive: session.isActive,
       mustChangePassword: session.mustChangePassword,
+      isLastAdmin,
       preferences: session.notificationPreferences,
       socialWebhook,
     },

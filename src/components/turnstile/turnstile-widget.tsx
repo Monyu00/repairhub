@@ -97,6 +97,9 @@ export const TurnstileWidget = forwardRef<TurnstileWidgetHandle, TurnstileWidget
           onError: handleFailure,
         }}
       />
+      <p className="text-muted-foreground text-xs" aria-live="polite">
+        {tokenReceived ? "安全驗證完成。" : "安全驗證中…"}
+      </p>
       {error && <FieldError id={errorId}>{error}</FieldError>}
     </Field>
   );

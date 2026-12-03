@@ -19,12 +19,12 @@ const NOTIFICATION_OPTIONS: Record<keyof NotificationPreferences, NotificationOp
   ticketStatus: {
     key: "ticketStatus",
     label: "我報修單據的狀態變更",
-    description: "你提出的報修單據在「開始維修」、「維修完成」、「結案」時寄送通知。",
+    description: "影響站內、Email 與 Discord（若已綁定）的事件通知資格。",
   },
   newTicket: {
     key: "newTicket",
     label: "我訂閱類別的新報修",
-    description: "你訂閱的類別有新報修單據時寄送通知。",
+    description: "只會送到後台指派給你的類別；未指派類別時不會收到新報修通知。",
   },
 };
 
@@ -58,7 +58,7 @@ export function NotificationPreferencesCard({ profile, onSaved }: NotificationPr
     <Card>
       <CardHeader>
         <CardTitle>通知偏好</CardTitle>
-        <CardDescription>選擇你想收到的電子郵件通知，關閉後系統不會再寄送對應通知。</CardDescription>
+        <CardDescription>選擇要啟用的事件通知，實際傳送會依站內、Email 與 Discord 的通道狀態進行。</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {options.map((option) => (

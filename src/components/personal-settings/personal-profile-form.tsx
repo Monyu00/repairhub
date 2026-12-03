@@ -11,7 +11,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { MAX_RAW_PHOTO_SIZE_BYTES } from "@/lib/storage/constants";
-import { getUserRoleLabel } from "@/lib/users/projection";
 import { compressImage } from "@/lib/utils/compress-image";
 import { type MyProfile, updateMyAvatar, updateMyProfile } from "@/server/personal-settings/actions";
 import { profileInputSchema } from "@/server/personal-settings/input";
@@ -23,9 +22,10 @@ type ProfileFormErrors = Partial<Record<"displayName" | "department" | "phone", 
 interface PersonalProfileFormProps {
   profile: MyProfile;
   onSaved: (patch: Partial<MyProfile>) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormProps) {
+export function PersonalProfileForm({ profile, onSaved, onDirtyChange }: PersonalProfileFormProps) {
   const [values, setValues] = useState({
     displayName: profile.displayName ?? "",
     department: profile.department ?? "",
@@ -33,8 +33,8 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
   });
   const [errors, setErrors] = useState<ProfileFormErrors>({});
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
-  const [removeAvatar, setRemoveAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [avatarPending, setAvatarPending] = useState(false);
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [isPending, startTransition] = useTransition();
@@ -49,6 +49,16 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
     setAvatarPreview(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
   }, [avatarFile]);
+
+  const profileDirty =
+    values.displayName !== (profile.displayName ?? "") ||
+    values.department !== (profile.department ?? "") ||
+    values.phone !== (profile.phone ?? "") ||
+    Boolean(avatarFile);
+
+  useEffect(() => {
+    onDirtyChange?.(profileDirty);
+  }, [onDirtyChange, profileDirty]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -69,45 +79,10 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
     setErrors({});
 
     startTransition(async () => {
-      let compressedAvatar: Awaited<ReturnType<typeof compressImage>> | null = null;
-      if (avatarFile) {
-        try {
-          compressedAvatar = await compressImage(avatarFile, 256, 0.85);
-        } catch (error) {
-          console.error("Failed to compress selected avatar:", error);
-          setAvatarError("無法讀取選擇的圖片，請換一張試試");
-          return;
-        }
-      }
-
       const result = await updateMyProfile(parsed.data);
       if (!result.success) {
         toast.error("個人資料儲存失敗", { description: result.error });
         return;
-      }
-
-      const avatarPatch: Partial<MyProfile> = {};
-      if (compressedAvatar) {
-        const avatarResult = await updateMyAvatar({ imageDataUrl: compressedAvatar.base64 });
-        if (!avatarResult.success) {
-          setAvatarError(avatarResult.error ?? "頭像更新失敗");
-          toast.error("個人資料已儲存，但頭像更新失敗", { description: avatarResult.error });
-          onSaved(parsed.data);
-          return;
-        }
-        avatarPatch.avatarUrl = avatarResult.avatarUrl ?? null;
-        setAvatarFile(null);
-        setRemoveAvatar(false);
-      } else if (removeAvatar) {
-        const avatarResult = await updateMyAvatar({ remove: true });
-        if (!avatarResult.success) {
-          setAvatarError(avatarResult.error ?? "頭像移除失敗");
-          toast.error("個人資料已儲存，但頭像移除失敗", { description: avatarResult.error });
-          onSaved(parsed.data);
-          return;
-        }
-        avatarPatch.avatarUrl = null;
-        setRemoveAvatar(false);
       }
 
       // 空字串在 server 端會存成 NULL，快照跟著正規化，切換分頁回來才與 DB 一致。
@@ -115,12 +90,58 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
         ...parsed.data,
         department: parsed.data.department || null,
         phone: parsed.data.phone || null,
-        ...avatarPatch,
       });
       toast.success("個人資料已儲存");
-      setAvatarError(null);
-      if (avatarInputRef.current) avatarInputRef.current.value = "";
     });
+  };
+
+  const updateAvatar = async () => {
+    if (!avatarFile) return;
+
+    setAvatarPending(true);
+    setAvatarError(null);
+
+    try {
+      const compressedAvatar = await compressImage(avatarFile, 256, 0.85);
+      const result = await updateMyAvatar({ imageDataUrl: compressedAvatar.base64 });
+
+      if (!result.success) {
+        setAvatarError(result.error ?? "頭像更新失敗");
+        toast.error("頭像更新失敗", { description: result.error });
+        return;
+      }
+
+      setAvatarFile(null);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+      onSaved({ avatarUrl: result.avatarUrl ?? null });
+      toast.success("頭像已儲存");
+    } catch (error) {
+      console.error("Failed to compress selected avatar:", error);
+      setAvatarError("無法讀取選擇的圖片，請換一張試試");
+    } finally {
+      setAvatarPending(false);
+    }
+  };
+
+  const removeAvatar = async () => {
+    if (!profile.avatarUrl) return;
+
+    setAvatarPending(true);
+    setAvatarError(null);
+
+    const result = await updateMyAvatar({ remove: true });
+    setAvatarPending(false);
+
+    if (!result.success) {
+      setAvatarError(result.error ?? "頭像移除失敗");
+      toast.error("頭像移除失敗", { description: result.error });
+      return;
+    }
+
+    setAvatarFile(null);
+    if (avatarInputRef.current) avatarInputRef.current.value = "";
+    onSaved({ avatarUrl: null });
+    toast.success("頭像已移除");
   };
 
   const handleAvatarFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -146,18 +167,10 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
       return;
     }
 
-    setRemoveAvatar(false);
     setAvatarFile(file);
   };
 
-  const handleRemoveAvatar = () => {
-    setAvatarError(null);
-    setAvatarFile(null);
-    setRemoveAvatar(true);
-    if (avatarInputRef.current) avatarInputRef.current.value = "";
-  };
-
-  const avatarSrc = removeAvatar ? undefined : (avatarPreview ?? profile.avatarUrl ?? undefined);
+  const avatarSrc = avatarPreview ?? profile.avatarUrl ?? undefined;
   const displayName = values.displayName.trim() || profile.displayName?.trim() || profile.email;
   const initials = displayName.trim().slice(0, 2).toUpperCase();
 
@@ -180,8 +193,9 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
                 placeholder="例如：張小明"
                 disabled={isPending}
                 aria-invalid={Boolean(errors.displayName)}
+                aria-describedby={errors.displayName ? "profile-display-name-error" : undefined}
               />
-              {errors.displayName && <FieldError>{errors.displayName}</FieldError>}
+              {errors.displayName && <FieldError id="profile-display-name-error">{errors.displayName}</FieldError>}
             </Field>
 
             <Field data-invalid={Boolean(errors.department)}>
@@ -194,8 +208,9 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
                 placeholder="例如：總務處 事務組"
                 disabled={isPending}
                 aria-invalid={Boolean(errors.department)}
+                aria-describedby={errors.department ? "profile-department-error" : undefined}
               />
-              {errors.department && <FieldError>{errors.department}</FieldError>}
+              {errors.department && <FieldError id="profile-department-error">{errors.department}</FieldError>}
             </Field>
 
             <Field data-invalid={Boolean(errors.phone)}>
@@ -210,9 +225,14 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
                 placeholder="例如：0912-345-678 或 #1234"
                 disabled={isPending}
                 aria-invalid={Boolean(errors.phone)}
+                aria-describedby={["profile-phone-description", errors.phone ? "profile-phone-error" : null]
+                  .filter(Boolean)
+                  .join(" ")}
               />
-              <FieldDescription>僅能包含數字與 + - * # ( ) 字元，長度上限 30 字元。</FieldDescription>
-              {errors.phone && <FieldError>{errors.phone}</FieldError>}
+              <FieldDescription id="profile-phone-description">
+                僅能包含數字與 + - * # ( ) 字元，長度上限 30 字元。
+              </FieldDescription>
+              {errors.phone && <FieldError id="profile-phone-error">{errors.phone}</FieldError>}
             </Field>
           </FieldGroup>
 
@@ -231,6 +251,7 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
                   accept="image/png,image/jpeg,image/webp"
                   onChange={handleAvatarFileChange}
                   disabled={isPending}
+                  aria-describedby={avatarError ? "profile-avatar-error" : undefined}
                   aria-invalid={Boolean(avatarError)}
                 />
                 <div className="flex flex-wrap items-center gap-2">
@@ -238,39 +259,31 @@ export function PersonalProfileForm({ profile, onSaved }: PersonalProfileFormPro
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={handleRemoveAvatar}
-                    disabled={isPending || removeAvatar || !profile.avatarUrl}
+                    onClick={() => void removeAvatar()}
+                    disabled={avatarPending || !profile.avatarUrl}
                   >
                     <Trash2 data-icon="inline-start" />
                     移除頭像
+                  </Button>
+                  <Button
+                    onClick={() => void updateAvatar()}
+                    size="sm"
+                    type="button"
+                    disabled={avatarPending || !avatarFile}
+                  >
+                    更新頭像
                   </Button>
                   {avatarFile && <span className="text-muted-foreground text-xs">已選擇：{avatarFile.name}</span>}
                 </div>
               </div>
             </div>
             <FieldDescription>
-              支援 JPG、PNG、WebP，上限 5MB。儲存時會自動調整為 256px。
-              {removeAvatar ? "目前狀態：按下儲存變更後移除頭像。" : ""}
+              支援 JPG、PNG、WebP，上限 5MB。頭像會在按下「更新頭像」時立即儲存並調整為 256px。
             </FieldDescription>
-            {avatarError && <FieldError>{avatarError}</FieldError>}
+            {avatarError && <FieldError id="profile-avatar-error">{avatarError}</FieldError>}
           </Field>
 
-          <div className="border-border bg-muted/20 grid gap-2 rounded-lg border p-3 text-sm">
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <span className="text-muted-foreground">電子郵件</span>
-              <span className="text-foreground font-medium break-all">{profile.email}</span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <span className="text-muted-foreground">系統權限角色</span>
-              <span className="text-foreground font-medium">{getUserRoleLabel(profile.role)}</span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <span className="text-muted-foreground">帳號狀態</span>
-              <span className="text-foreground font-medium">{profile.isActive ? "啟用中" : "已停用"}</span>
-            </div>
-          </div>
-
-          <div className="flex justify-end">
+          <div className="border-border bg-card sticky bottom-0 z-10 -mx-4 -mb-4 flex justify-end border-t p-4">
             <Button type="submit" disabled={isPending}>
               {isPending ? (
                 <Loader2 data-icon="inline-start" className="animate-spin" />

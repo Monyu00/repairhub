@@ -26,9 +26,10 @@ import { deleteMyAccount } from "@/server/personal-settings/actions";
 interface DeleteAccountCardProps {
   email: string;
   disabled?: boolean;
+  disabledReason?: string;
 }
 
-export function DeleteAccountCard({ email, disabled = false }: DeleteAccountCardProps) {
+export function DeleteAccountCard({ email, disabled = false, disabledReason }: DeleteAccountCardProps) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -70,6 +71,12 @@ export function DeleteAccountCard({ email, disabled = false }: DeleteAccountCard
         <CardDescription>這是無法復原的操作，刪除後無法再以此帳號登入或管理任何資料。</CardDescription>
       </CardHeader>
       <CardContent>
+        {disabled && disabledReason && (
+          <Alert className="mb-3">
+            <AlertTitle>刪除帳號目前停用</AlertTitle>
+            <AlertDescription>{disabledReason}</AlertDescription>
+          </Alert>
+        )}
         <Button type="button" variant="destructive" onClick={() => setOpen(true)} disabled={loading || disabled}>
           <Trash2 data-icon="inline-start" />
           刪除我的帳號
