@@ -151,23 +151,24 @@ Name: 南臺校園維修通報系統
 Colors: primary: primary oklch(0.205 0 0); neutral: background oklch(1 0 0); destructive: destructive oklch(0.577 0.245 27.325); chart: chart-1 oklch(0.87 0 0); neutral: popover oklch(1 0 0)
 North Star: "The Transparent Ledger"
 Rules:
+
 - The Ink and Signal Rule. 全站介面除基礎灰階階調外，飽和彩色僅限於明確的工單狀態指示（如信號赤紅代表緊急/故障），嚴禁在非狀態性元件上添加裝飾性彩色背景。
 - The Zero-Hardcode Rule. 所有顏色必須使用 Tailwind 語意化類別或 CSS 變數（如 `bg-primary`, `text-muted-foreground`, `border-border`），嚴禁寫死任意十六進位色碼或非主題顏色。
 - The Numeric Alignment Rule. 所有工單編號（Ticket Code）、建築空間代碼（Location Code）、金額數字與時間戳記一律使用等寬數字或 Mono 字體，確保表格跨列垂直對齊與掃讀精確度。
 - The Tonal-Over-Shadow Rule. 介面元件層次優先以色階差異與 1px 細外框表現，禁止在標準主題下疊加深度模糊的裝飾性陰影。
 - The Capsule-for-Status Rule. 狀態指示標籤、角色識別 Badge 與分類 Tag 一律使用全圓膠囊狀（rounded-4xl）；按鈕與卡片則使用結構幾何圓角（rounded-lg / rounded-xl）。嚴禁將可操作之主按鈕設定為膠囊圓角，以明確區隔...
-Elevation:
+  Elevation:
 - Subtle Surface: shadow-xs
 - Structural Ring: ring-1 ring-foreground/10
 - Brutalist Preset Shadow: 4px 4px 0px 0px hsl(0 0% 0% / 1)
-Don't:
+  Don't:
 - Don't 寫死任何非主題色彩碼（如 `#2563eb`、`bg-blue-600` 或任意 OKLCH 常數）。
 - Don't 使用大半徑高模糊的擴散陰影（如 `shadow-2xl`），破壞平面層疊與公約設計的俐落質感。
 - Don't 將操作按鈕設定為全圓膠囊形（Pill shape），造成控制項與狀態標籤的認知混淆。
 - Don't 隨意修改 `src/components/ui/` 核心組件代碼，保持 shadcn 組件庫原汁原味；唯一例外是專案明確擴充 Badge 狀態 variants 時，可更新 `badge.tsx`。
 - Don't 在無狀態意義的卡片或容器上任意疊加飽和色彩背景。
-Do:
+  Do:
 - Do 一律使用系統語意 Token（`bg-background`, `text-primary`, `border-border`），維持多主題預設與暗色模式的相容性。
 - (+4 more)
-Map: src/components/ui/
-Full: .impeccable/design-full.md (read a section when you need its detail)
+  Map: src/components/ui/
+  Full: .impeccable/design-full.md (read a section when you need its detail)
