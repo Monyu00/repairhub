@@ -1,7 +1,5 @@
-import { PublicAnnouncementsBanner } from "@/components/announcements/public-announcements-banner";
 import { getLocationBySpaceId, getLocationCatalog } from "@/lib/locations";
 import { createClient } from "@/lib/supabase/server";
-import { fetchPublicAnnouncements } from "@/server/announcements";
 import { getSession } from "@/server/auth/session";
 
 import { type EquipmentInfo, type EquipmentOption, ReportForm } from "./_components/report-form";
@@ -26,19 +24,16 @@ export default async function ReportPage({ searchParams }: ReportPageProps) {
 
   const sessionPromise = getSession();
 
-  const announcementsPromise = fetchPublicAnnouncements(3);
-
   const equipmentPromise = equipment_id
     ? supabase.from("equipment").select("id, name, code, space_id").eq("id", equipment_id).single()
     : Promise.resolve({ data: null });
 
-  const [buildings, categoriesRes, allEquipmentRes, eqRes, session, announcements] = await Promise.all([
+  const [buildings, categoriesRes, allEquipmentRes, eqRes, session] = await Promise.all([
     buildingsPromise,
     categoriesPromise,
     allEquipmentPromise,
     equipmentPromise,
     sessionPromise,
-    announcementsPromise,
   ]);
 
   const categoriesData = categoriesRes.data;
@@ -74,7 +69,6 @@ export default async function ReportPage({ searchParams }: ReportPageProps) {
 
   return (
     <div className="space-y-6">
-      <PublicAnnouncementsBanner announcements={announcements} />
       <ReportForm
         buildings={buildings}
         categories={categories}
