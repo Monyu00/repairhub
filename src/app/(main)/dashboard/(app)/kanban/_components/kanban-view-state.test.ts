@@ -13,14 +13,14 @@ const ticket = {
   reporterName: "王小明",
 } as unknown as TicketRecord;
 
-test("parseKanbanViewParam accepts board, list and table", () => {
+test("parseKanbanViewParam accepts board and table", () => {
   assert.equal(parseKanbanViewParam("board"), "board");
-  assert.equal(parseKanbanViewParam("list"), "list");
   assert.equal(parseKanbanViewParam("table"), "table");
 });
 
-test("parseKanbanViewParam defaults to board for anything else", () => {
+test("parseKanbanViewParam defaults to board for anything else including list", () => {
   assert.equal(parseKanbanViewParam(undefined), "board");
+  assert.equal(parseKanbanViewParam("list"), "board");
   assert.equal(parseKanbanViewParam("kanban"), "board");
   assert.equal(parseKanbanViewParam("../evil"), "board");
 });

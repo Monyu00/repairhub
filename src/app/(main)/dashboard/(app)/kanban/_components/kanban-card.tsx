@@ -15,11 +15,19 @@ interface KanbanCardProps {
   canViewReporter: boolean;
   showStatus?: boolean;
   showHandleSpace?: boolean;
+  returnTo?: string;
 }
 
-export function KanbanCard({ ticket, canViewReporter, showStatus = false, showHandleSpace = false }: KanbanCardProps) {
+export function KanbanCard({
+  ticket,
+  canViewReporter,
+  showStatus = false,
+  showHandleSpace = false,
+  returnTo,
+}: KanbanCardProps) {
   const formattedDate = ticket.createdAt ? formatTicketDate(ticket.createdAt) : "-";
-  const detailHref = `/dashboard/tickets/${ticket.id}`;
+  const returnToSuffix = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
+  const detailHref = `/dashboard/tickets/${ticket.id}${returnToSuffix}`;
 
   return (
     <Card className="group hover:border-primary/40 focus-within:border-primary/40 relative shadow-2xs transition-colors">

@@ -1,14 +1,14 @@
 import { formatTicketLocation } from "@/lib/formatters";
 import type { TicketRecord } from "@/server/tickets/query";
 
-export type KanbanView = "board" | "list" | "table";
+export type KanbanView = "board" | "table";
 
 export interface KanbanSort {
   ascending: boolean;
 }
 
 export function parseKanbanViewParam(raw: string | undefined): KanbanView {
-  if (raw === "list" || raw === "table") return raw;
+  if (raw === "table") return raw;
   return "board";
 }
 

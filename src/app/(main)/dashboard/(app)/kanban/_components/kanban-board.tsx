@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import {
@@ -29,7 +29,6 @@ import { getTicketById, type TicketRecord } from "@/server/tickets/query";
 
 import { CompletionDialog } from "./completion-dialog";
 import { KanbanCard } from "./kanban-card";
-import { KanbanListView } from "./kanban-list";
 import { KanbanTableView } from "./kanban-table";
 import { KanbanToolbar } from "./kanban-toolbar";
 import { getKanbanAction, isKanbanColumn, KANBAN_COLUMNS, type KanbanColumn } from "./kanban-transitions";
@@ -57,9 +56,11 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
   const [completionTicket, setCompletionTicket] = useState<TicketRecord | null>(null);
 
   const searchParams = useSearchParams();
+  const pathname = usePathname();
   const view = parseKanbanViewParam(searchParams.get("view") ?? undefined);
   const query = searchParams.get("q") ?? "";
   const sort = parseKanbanSortParam(searchParams.get("sort") ?? undefined);
+  const returnTo = searchParams.size > 0 ? `${pathname}?${searchParams.toString()}` : pathname;
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -245,6 +246,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
                 column={column}
                 tickets={ticketsByColumn(column)}
                 canViewReporter={canViewReporter}
+                returnTo={returnTo}
                 isLoading={column === "pending" && isLoadingQueue}
                 emptyHint={column === "pending" ? pendingEmptyHint : COLUMN_EMPTY_HINTS[column]}
               />
@@ -254,7 +256,12 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
           <DragOverlay>
             {activeTicket ? (
               <div className="w-72">
-                <KanbanCard ticket={activeTicket} canViewReporter={canViewReporter} showHandleSpace />
+                <KanbanCard
+                  ticket={activeTicket}
+                  canViewReporter={canViewReporter}
+                  showHandleSpace
+                  returnTo={returnTo}
+                />
               </div>
             ) : null}
           </DragOverlay>
@@ -262,11 +269,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
       );
     }
 
-    if (view === "list") {
-      return <KanbanListView tickets={sortedTickets} canViewReporter={canViewReporter} />;
-    }
-
-    return <KanbanTableView tickets={sortedTickets} canViewReporter={canViewReporter} />;
+    return <KanbanTableView tickets={sortedTickets} canViewReporter={canViewReporter} returnTo={returnTo} />;
   };
 
   return (
@@ -288,11 +291,19 @@ interface KanbanColumnPanelProps {
   column: KanbanColumn;
   tickets: TicketRecord[];
   canViewReporter: boolean;
+  returnTo?: string;
   isLoading: boolean;
   emptyHint: string;
 }
 
-function KanbanColumnPanel({ column, tickets, canViewReporter, isLoading, emptyHint }: KanbanColumnPanelProps) {
+function KanbanColumnPanel({
+  column,
+  tickets,
+  canViewReporter,
+  returnTo,
+  isLoading,
+  emptyHint,
+}: KanbanColumnPanelProps) {
   const { setNodeRef, isOver } = useDroppable({ id: column });
   const presentation = getTicketStatusPresentation(column);
 
@@ -324,7 +335,12 @@ function KanbanColumnPanel({ column, tickets, canViewReporter, isLoading, emptyH
         )}
         {!isLoading &&
           tickets.map((ticket) => (
-            <DraggableKanbanCard key={ticket.id} ticket={ticket} canViewReporter={canViewReporter} />
+            <DraggableKanbanCard
+              key={ticket.id}
+              ticket={ticket}
+              canViewReporter={canViewReporter}
+              returnTo={returnTo}
+            />
           ))}
       </div>
     </section>
@@ -338,7 +354,15 @@ function getPendingEmptyHint(queueError: boolean, subscribedCategoryCount: numbe
   return COLUMN_EMPTY_HINTS.pending;
 }
 
-function DraggableKanbanCard({ ticket, canViewReporter }: { ticket: TicketRecord; canViewReporter: boolean }) {
+function DraggableKanbanCard({
+  ticket,
+  canViewReporter,
+  returnTo,
+}: {
+  ticket: TicketRecord;
+  canViewReporter: boolean;
+  returnTo?: string;
+}) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: ticket.id,
     data: { ticket },
@@ -346,7 +370,7 @@ function DraggableKanbanCard({ ticket, canViewReporter }: { ticket: TicketRecord
 
   return (
     <div ref={setNodeRef} className={cn("relative", isDragging && "opacity-40")}>
-      <KanbanCard ticket={ticket} canViewReporter={canViewReporter} showHandleSpace />
+      <KanbanCard ticket={ticket} canViewReporter={canViewReporter} showHandleSpace returnTo={returnTo} />
       <button
         type="button"
         {...listeners}

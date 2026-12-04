@@ -46,9 +46,12 @@ export default async function Page({ params, searchParams }: PageProps) {
     notFound();
   }
 
-  const isRepairRecordsReturn =
-    returnTo === "/dashboard/repair-records" || returnTo?.startsWith("/dashboard/repair-records?");
-  const safeReturnTo = isRepairRecordsReturn ? returnTo : "/dashboard/tickets";
+  const isSafeReturnTo =
+    returnTo === "/dashboard/repair-records" ||
+    returnTo?.startsWith("/dashboard/repair-records?") ||
+    returnTo === "/dashboard/kanban" ||
+    returnTo?.startsWith("/dashboard/kanban?");
+  const safeReturnTo = isSafeReturnTo ? returnTo : "/dashboard/tickets";
 
   return (
     <TicketDetailView

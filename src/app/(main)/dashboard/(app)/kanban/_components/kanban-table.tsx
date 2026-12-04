@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 
-import { ClipboardX } from "lucide-react";
+import { ArrowUpDown, ClipboardX } from "lucide-react";
 
+import { toggleTicketSortParam } from "@/app/(main)/dashboard/(app)/tickets/_components/ticket-url-state";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -15,9 +17,21 @@ import { KanbanCard } from "./kanban-card";
 interface KanbanTableViewProps {
   tickets: TicketRecord[];
   canViewReporter: boolean;
+  returnTo?: string;
 }
 
-export function KanbanTableView({ tickets, canViewReporter }: KanbanTableViewProps) {
+export function KanbanTableView({ tickets, canViewReporter, returnTo }: KanbanTableViewProps) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const createSortUrl = () => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("sort", toggleTicketSortParam(searchParams.get("sort") ?? undefined));
+    return `${pathname}?${params.toString()}`;
+  };
+
+  const returnToSuffix = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
+
   if (tickets.length === 0) {
     return (
       <Empty className="bg-card/40 my-8 border border-dashed py-12">
@@ -45,12 +59,21 @@ export function KanbanTableView({ tickets, canViewReporter }: KanbanTableViewPro
               <TableHead className="h-10 text-xs font-semibold">地點</TableHead>
               <TableHead className="h-10 min-w-[200px] text-xs font-semibold">報修描述</TableHead>
               <TableHead className="h-10 w-[130px] text-xs font-semibold">通報人</TableHead>
-              <TableHead className="h-10 w-[140px] text-xs font-semibold">通報時間</TableHead>
+              <TableHead className="h-10 w-[140px] text-xs font-semibold">
+                <Link
+                  href={createSortUrl()}
+                  aria-label="切換通報時間排序"
+                  className="focus-visible:ring-ring text-foreground rounded-sm outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2"
+                >
+                  通報時間
+                  <ArrowUpDown className="ml-0.5 inline size-3" />
+                </Link>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {tickets.map((ticket) => {
-              const detailHref = `/dashboard/tickets/${ticket.id}`;
+              const detailHref = `/dashboard/tickets/${ticket.id}${returnToSuffix}`;
 
               return (
                 <TableRow
@@ -97,7 +120,13 @@ export function KanbanTableView({ tickets, canViewReporter }: KanbanTableViewPro
       {/* Mobile List View */}
       <div className="grid gap-3 md:hidden">
         {tickets.map((ticket) => (
-          <KanbanCard key={ticket.id} ticket={ticket} canViewReporter={canViewReporter} showStatus />
+          <KanbanCard
+            key={ticket.id}
+            ticket={ticket}
+            canViewReporter={canViewReporter}
+            showStatus
+            returnTo={returnTo}
+          />
         ))}
       </div>
     </>

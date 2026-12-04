@@ -153,7 +153,7 @@ The act of a technician voluntarily taking ownership of a pending ticket. Atomic
 _Avoid_: Accept, take, pick up
 
 **Kanban Board** (維修看板):
-The Technician's page presenting active Tickets in three views: Board View, List View, and Table View. List and Table View are for review; Claim and Completion happen on the Board View.
+The Technician's page presenting active Tickets in two views: Board View and Table View. The Table View is for review; Claim and Completion happen on the Board View.
 _Avoid_: task board, 看板管理, dashboard
 
 **Board View** (看板視圖):
