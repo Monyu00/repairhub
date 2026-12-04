@@ -396,7 +396,6 @@ function DraggableKanbanCard({
         returnTo={returnTo}
         onClaim={actions.onClaim}
         onSendCompletion={actions.onSendCompletion}
-        hideActionsOnDesktop
       />
       <button
         type="button"

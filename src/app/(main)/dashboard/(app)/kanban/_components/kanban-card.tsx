@@ -20,7 +20,6 @@ interface KanbanCardProps {
   returnTo?: string;
   onClaim?: (ticket: TicketRecord) => void | Promise<void>;
   onSendCompletion?: (ticket: TicketRecord) => void;
-  hideActionsOnDesktop?: boolean;
 }
 
 export function KanbanCard({
@@ -31,7 +30,6 @@ export function KanbanCard({
   returnTo,
   onClaim,
   onSendCompletion,
-  hideActionsOnDesktop = false,
 }: KanbanCardProps) {
   const formattedDate = ticket.createdAt ? formatTicketDate(ticket.createdAt) : "-";
   const returnToSuffix = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
@@ -61,7 +59,7 @@ export function KanbanCard({
           <div className="relative z-10 flex flex-col items-end gap-1.5">
             {showStatus && <TicketStatusBadge status={ticket.status} />}
             {(onClaim ?? onSendCompletion) && (
-              <div className={cn("flex flex-col items-end gap-1.5", hideActionsOnDesktop && "sm:hidden")}>
+              <div className="flex flex-col items-end gap-1.5">
                 {onClaim && ticket.status === "pending" && <KanbanClaimButton ticket={ticket} onClaim={onClaim} />}
                 {onSendCompletion && ticket.status === "in_progress" && (
                   <Button
