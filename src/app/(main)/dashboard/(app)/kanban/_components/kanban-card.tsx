@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { Calendar, CheckCircle2, Hand, Mail, MapPin, Phone, User } from "lucide-react";
+import { Calendar, CheckCircle2, Hand, Mail, MapPin, MessageSquare, Phone, User } from "lucide-react";
 
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
@@ -84,9 +84,16 @@ export function KanbanCard({
         </div>
 
         <div className="border-border/40 text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-xs">
-          <div className="flex items-center gap-1">
-            <Calendar className="size-3 shrink-0" />
-            <span>{formattedDate}</span>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1">
+              <Calendar className="size-3 shrink-0" />
+              <span>{formattedDate}</span>
+            </div>
+            <div className="flex items-center gap-1">
+              <MessageSquare className="size-3 shrink-0" aria-hidden="true" />
+              <span>{ticket.notesCount}</span>
+              <span className="sr-only">則備註</span>
+            </div>
           </div>
 
           {canViewReporter ? (

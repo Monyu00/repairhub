@@ -27,6 +27,7 @@ const ticket: TicketRecord = {
   technicianName: null,
   rating: null,
   ratedAt: null,
+  notesCount: 0,
   createdAt: "2026-11-04T12:00:00.000Z",
   updatedAt: "2026-11-04T12:00:00.000Z",
 };
