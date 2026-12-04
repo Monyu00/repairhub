@@ -560,23 +560,6 @@ test("getRepairRecords fails closed for a malformed technician filter", async ()
   assert.equal(lookups(), 0);
 });
 
-test("getRepairRecords fails closed for an invalid status", async () => {
-  const { adapter, lookups } = createRowAdapter();
-
-  const result = await getRepairRecords(adapter, {
-    status: "invalid",
-    page: "1",
-    viewer: {
-      role: "admin",
-      userId: "00000000-0000-4000-8000-000000000002",
-      email: null,
-    },
-  });
-
-  assert.deepEqual(result, { tickets: [], totalCount: 0, page: 1, pageSize: 10 });
-  assert.equal(lookups(), 0);
-});
-
 test("getRepairRecords fails closed when the read fails", async () => {
   const originalConsoleError = console.error;
   console.error = () => undefined;

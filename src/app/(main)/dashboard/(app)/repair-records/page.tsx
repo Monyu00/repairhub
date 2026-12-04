@@ -15,7 +15,6 @@ export const metadata: Metadata = {
 interface PageProps {
   searchParams: Promise<{
     q?: string;
-    status?: string;
     technician?: string;
     page?: string;
   }>;
@@ -70,7 +69,6 @@ export default async function Page({ searchParams }: PageProps) {
     pageSize,
   } = await getRepairRecords(supabase, {
     search: params.q,
-    status: params.status,
     technicianId: params.technician,
     page: params.page,
     viewer: session,

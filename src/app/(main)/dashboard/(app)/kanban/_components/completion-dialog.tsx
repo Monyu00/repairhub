@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect } from "react";
 
 import { CheckCircle2, Loader2 } from "lucide-react";
-import { toast } from "sonner";
 
 import { PhotoUpload } from "@/components/photo-upload";
 import { Button } from "@/components/ui/button";
@@ -16,9 +15,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { useClosureForm } from "@/components/use-closure-form";
 import type { TicketRecord } from "@/server/tickets/query";
-
-import { submitClosure } from "../../tickets/[id]/_actions/ticket-actions";
 
 interface CompletionDialogProps {
   ticket: TicketRecord | null;
@@ -27,51 +25,22 @@ interface CompletionDialogProps {
 }
 
 export function CompletionDialog({ ticket, onClose, onCompleted }: CompletionDialogProps) {
-  const [photos, setPhotos] = useState<string[]>([]);
-  const [summary, setSummary] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const { photos, updatePhotos, summary, setSummary, isSubmitting, errorMsg, handleSubmit, reset } = useClosureForm(
+    (ticketId) => {
+      onCompleted(ticketId);
+      onClose();
+    },
+  );
 
-  const close = () => {
-    setPhotos([]);
-    setSummary("");
-    setErrorMsg(null);
-    onClose();
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!ticket) return;
-
-    if (photos.length === 0) {
-      setErrorMsg("完工需上傳至少 1 張照片");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const result = await submitClosure(ticket.id, summary, photos);
-      if (result.success) {
-        toast.success("已送出完工");
-        onCompleted(ticket.id);
-        close();
-      } else {
-        setErrorMsg(result.error ?? "送出完工失敗");
-        toast.error(result.error ?? "送出完工失敗");
-      }
-    } catch (err) {
-      console.error("Completion error:", err);
-      toast.error("送出完工時發生錯誤，請稍後再試");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  useEffect(() => {
+    if (!ticket) reset();
+  }, [ticket, reset]);
 
   return (
     <Dialog
       open={!!ticket}
       onOpenChange={(open) => {
-        if (!open) close();
+        if (!open) onClose();
       }}
     >
       <DialogContent className="sm:max-w-md">
@@ -81,16 +50,13 @@ export function CompletionDialog({ ticket, onClose, onCompleted }: CompletionDia
             {ticket ? `報修單 #${ticket.id.slice(0, 8)}` : null}：請上傳完工證明照片後送出。
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <PhotoUpload
-            photos={photos}
-            onChange={(updated) => {
-              setPhotos(updated);
-              if (updated.length > 0) setErrorMsg(null);
-            }}
-            maxPhotos={3}
-            disabled={isSubmitting}
-          />
+        <form
+          onSubmit={(e) => {
+            if (ticket) void handleSubmit(ticket.id, e);
+          }}
+          className="space-y-4"
+        >
+          <PhotoUpload photos={photos} onChange={updatePhotos} maxPhotos={3} disabled={isSubmitting} />
 
           <div className="space-y-1.5">
             <label htmlFor="kanban-completion-summary" className="text-foreground text-xs font-semibold">
@@ -114,7 +80,7 @@ export function CompletionDialog({ ticket, onClose, onCompleted }: CompletionDia
           )}
 
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={close} disabled={isSubmitting}>
+            <Button type="button" variant="ghost" onClick={onClose} disabled={isSubmitting}>
               取消
             </Button>
             <Button type="submit" disabled={isSubmitting}>
