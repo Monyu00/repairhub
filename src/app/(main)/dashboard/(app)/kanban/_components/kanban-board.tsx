@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { useSearchParams } from "next/navigation";
 
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import {
@@ -14,10 +16,11 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { Loader2 } from "lucide-react";
+import { GripVertical, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { fetchTechnicianQueue } from "@/app/(main)/dashboard/(app)/tickets/_actions/queue-actions";
+import { parseTicketSortParam } from "@/app/(main)/dashboard/(app)/tickets/_components/ticket-url-state";
 import { claimTicket } from "@/app/(main)/dashboard/(app)/tickets/[id]/_actions/ticket-actions";
 import { getTicketStatusPresentation } from "@/components/tickets/ticket-status";
 import { createClient } from "@/lib/supabase/client";
@@ -26,7 +29,11 @@ import { getTicketById, type TicketRecord } from "@/server/tickets/query";
 
 import { CompletionDialog } from "./completion-dialog";
 import { KanbanCard } from "./kanban-card";
+import { KanbanListView } from "./kanban-list";
+import { KanbanTableView } from "./kanban-table";
+import { KanbanToolbar } from "./kanban-toolbar";
 import { getKanbanAction, isKanbanColumn, KANBAN_COLUMNS, type KanbanColumn } from "./kanban-transitions";
+import { matchesKanbanSearch, parseKanbanViewParam } from "./kanban-view-state";
 
 interface KanbanBoardProps {
   initialTickets: TicketRecord[];
@@ -48,6 +55,11 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
   const [queueError, setQueueError] = useState(false);
   const [activeTicket, setActiveTicket] = useState<TicketRecord | null>(null);
   const [completionTicket, setCompletionTicket] = useState<TicketRecord | null>(null);
+
+  const searchParams = useSearchParams();
+  const view = parseKanbanViewParam(searchParams.get("view") ?? undefined);
+  const query = searchParams.get("q") ?? "";
+  const sort = parseTicketSortParam(searchParams.get("sort") ?? undefined);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -145,6 +157,20 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     };
   }, [userId, subscribedCategoryIds, supabase, fetchSingleTicket]);
 
+  const filteredTickets = useMemo(() => {
+    const all = [...pendingTickets, ...tickets];
+    if (!query.trim()) return all;
+    return all.filter((ticket) => matchesKanbanSearch(ticket, query));
+  }, [pendingTickets, tickets, query]);
+
+  const sortedTickets = useMemo(() => {
+    return [...filteredTickets].sort((left, right) => {
+      const leftTime = left.createdAt ?? "";
+      const rightTime = right.createdAt ?? "";
+      return sort.ascending ? leftTime.localeCompare(rightTime) : rightTime.localeCompare(leftTime);
+    });
+  }, [filteredTickets, sort]);
+
   const updateTicketStatus = useCallback((ticketId: string, status: TicketRecord["status"]) => {
     setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status } : t)));
   }, []);
@@ -191,34 +217,52 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
   };
 
   const ticketsByColumn = (column: KanbanColumn): TicketRecord[] =>
-    column === "pending" ? pendingTickets : tickets.filter((t) => t.status === column);
+    column === "pending"
+      ? filteredTickets.filter((t) => t.status === "pending")
+      : filteredTickets.filter((t) => t.status === column);
 
-  const pendingEmptyHint = getPendingEmptyHint(queueError, subscribedCategoryIds.length);
+  const pendingEmptyHint = getPendingEmptyHint(queueError, subscribedCategoryIds.length, Boolean(query.trim()));
+
+  const renderActiveView = () => {
+    if (view === "board") {
+      return (
+        <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            {KANBAN_COLUMNS.map((column) => (
+              <KanbanColumnPanel
+                key={column}
+                column={column}
+                tickets={ticketsByColumn(column)}
+                canViewReporter={canViewReporter}
+                isLoading={column === "pending" && isLoadingQueue}
+                emptyHint={column === "pending" ? pendingEmptyHint : COLUMN_EMPTY_HINTS[column]}
+              />
+            ))}
+          </div>
+
+          <DragOverlay>
+            {activeTicket ? (
+              <div className="w-72">
+                <KanbanCard ticket={activeTicket} canViewReporter={canViewReporter} showHandleSpace />
+              </div>
+            ) : null}
+          </DragOverlay>
+        </DndContext>
+      );
+    }
+
+    if (view === "list") {
+      return <KanbanListView tickets={sortedTickets} canViewReporter={canViewReporter} />;
+    }
+
+    return <KanbanTableView tickets={sortedTickets} canViewReporter={canViewReporter} />;
+  };
 
   return (
     <div className="space-y-4">
-      <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {KANBAN_COLUMNS.map((column) => (
-            <KanbanColumnPanel
-              key={column}
-              column={column}
-              tickets={ticketsByColumn(column)}
-              canViewReporter={canViewReporter}
-              isLoading={column === "pending" && isLoadingQueue}
-              emptyHint={column === "pending" ? pendingEmptyHint : COLUMN_EMPTY_HINTS[column]}
-            />
-          ))}
-        </div>
+      <KanbanToolbar view={view} />
 
-        <DragOverlay>
-          {activeTicket ? (
-            <div className="w-72">
-              <KanbanCard ticket={activeTicket} canViewReporter={canViewReporter} />
-            </div>
-          ) : null}
-        </DragOverlay>
-      </DndContext>
+      {renderActiveView()}
 
       <CompletionDialog
         ticket={completionTicket}
@@ -276,7 +320,8 @@ function KanbanColumnPanel({ column, tickets, canViewReporter, isLoading, emptyH
   );
 }
 
-function getPendingEmptyHint(queueError: boolean, subscribedCategoryCount: number): string {
+function getPendingEmptyHint(queueError: boolean, subscribedCategoryCount: number, hasQuery: boolean): string {
+  if (hasQuery) return "找不到符合搜尋條件的案件。";
   if (queueError) return "待處理案件載入失敗，請重新整理頁面。";
   if (subscribedCategoryCount === 0) return "未訂閱任何報修類別，請聯絡管理者設定您的專業類別。";
   return COLUMN_EMPTY_HINTS.pending;
@@ -289,13 +334,17 @@ function DraggableKanbanCard({ ticket, canViewReporter }: { ticket: TicketRecord
   });
 
   return (
-    <div
-      ref={setNodeRef}
-      {...listeners}
-      {...attributes}
-      className={cn("cursor-grab touch-none active:cursor-grabbing", isDragging && "opacity-40")}
-    >
-      <KanbanCard ticket={ticket} canViewReporter={canViewReporter} />
+    <div ref={setNodeRef} className={cn("relative", isDragging && "opacity-40")}>
+      <KanbanCard ticket={ticket} canViewReporter={canViewReporter} showHandleSpace />
+      <button
+        type="button"
+        {...listeners}
+        {...attributes}
+        aria-label="拖曳以移動卡片"
+        className="focus-visible:ring-ring bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground absolute top-1/2 left-0 z-20 flex h-12 w-6 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-r-md outline-none focus-visible:ring-2 active:cursor-grabbing"
+      >
+        <GripVertical className="size-3.5" />
+      </button>
     </div>
   );
 }

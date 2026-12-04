@@ -4,32 +4,45 @@ import Link from "next/link";
 
 import { Calendar, Mail, MapPin, Phone, User } from "lucide-react";
 
+import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
 import type { TicketRecord } from "@/server/tickets/query";
 
 interface KanbanCardProps {
   ticket: TicketRecord;
   canViewReporter: boolean;
+  showStatus?: boolean;
+  showHandleSpace?: boolean;
 }
 
-export function KanbanCard({ ticket, canViewReporter }: KanbanCardProps) {
+export function KanbanCard({ ticket, canViewReporter, showStatus = false, showHandleSpace = false }: KanbanCardProps) {
   const formattedDate = ticket.createdAt ? formatTicketDate(ticket.createdAt) : "-";
+  const detailHref = `/dashboard/tickets/${ticket.id}`;
 
   return (
-    <Card className="group hover:border-primary/40 focus-within:border-primary/40 shadow-2xs transition-colors">
-      <CardContent className="space-y-3 p-4">
+    <Card className="group hover:border-primary/40 focus-within:border-primary/40 relative shadow-2xs transition-colors">
+      <Link
+        href={detailHref}
+        aria-hidden="true"
+        tabIndex={-1}
+        className="focus-visible:ring-ring absolute inset-0 z-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-inset"
+      />
+      <CardContent className={cn("space-y-3 p-4", showHandleSpace && "pl-9")}>
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
             <Link
-              href={`/dashboard/tickets/${ticket.id}`}
+              href={detailHref}
               aria-label={`查看報修單 ${ticket.id.slice(0, 8)}`}
-              className="focus-visible:ring-ring text-muted-foreground group-hover:text-primary relative z-10 font-mono text-xs font-semibold transition-colors outline-none focus-visible:ring-2"
+              className="focus-visible:ring-ring text-muted-foreground group-hover:text-primary relative z-10 rounded-sm font-mono text-xs font-semibold transition-colors outline-none focus-visible:ring-2"
             >
               #{ticket.id.slice(0, 8)}
             </Link>
             <span className="text-foreground block text-xs font-medium">{ticket.category.name}</span>
           </div>
+
+          {showStatus && <TicketStatusBadge status={ticket.status} />}
         </div>
 
         <div className="space-y-1 text-xs">
