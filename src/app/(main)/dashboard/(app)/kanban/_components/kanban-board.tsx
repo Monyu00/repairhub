@@ -54,6 +54,12 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
   const [queueError, setQueueError] = useState(false);
   const [activeTicket, setActiveTicket] = useState<TicketRecord | null>(null);
   const [completionTicket, setCompletionTicket] = useState<TicketRecord | null>(null);
+  const [isMounted, setIsMounted] = useState(false);
+
+  // dnd-kit generates element ids from a counter that diverges between SSR and client hydration.
+  useEffect(() => {
+    setIsMounted(true);
+  }, []);
 
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -285,7 +291,13 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     <div className="space-y-4">
       <KanbanToolbar view={view} />
 
-      {renderActiveView()}
+      {isMounted ? (
+        renderActiveView()
+      ) : (
+        <div className="text-muted-foreground flex min-h-64 items-center justify-center rounded-xl border border-dashed text-sm">
+          載入維修看板中...
+        </div>
+      )}
 
       <CompletionDialog
         ticket={completionTicket}
