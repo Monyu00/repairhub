@@ -12,19 +12,20 @@ import type { TicketRecord } from "@/server/tickets/query";
 interface DashboardOpenQueueProps {
   tickets: TicketRecord[];
   viewAllHref: string;
+  viewAllLabel: string;
 }
 
-export function DashboardOpenQueue({ tickets, viewAllHref }: DashboardOpenQueueProps) {
+export function DashboardOpenQueue({ tickets, viewAllHref, viewAllLabel }: DashboardOpenQueueProps) {
   return (
     <Card className="h-full">
       <CardHeader className="flex flex-col gap-2 space-y-0 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle className="text-base">待辦維修單</CardTitle>
-          <CardDescription className="text-xs">最近待處理或維修中的案件</CardDescription>
+          <CardTitle className="text-base">待辦維修</CardTitle>
+          <CardDescription className="text-xs">最新待接單與維修中案件</CardDescription>
         </div>
         <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
           <Link href={viewAllHref}>
-            查看全部
+            {viewAllLabel}
             <ArrowRight data-icon="inline-end" />
           </Link>
         </Button>

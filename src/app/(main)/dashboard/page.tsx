@@ -62,7 +62,11 @@ export default async function DashboardPage() {
       <DashboardSummaryCards summary={summary} isAdmin={isAdmin} />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <DashboardOpenQueue tickets={summary.openTickets} viewAllHref={openQueueHref} />
+        <DashboardOpenQueue
+          tickets={summary.openTickets}
+          viewAllHref={openQueueHref}
+          viewAllLabel={isAdmin ? "查看全部" : "前往看板"}
+        />
         <DashboardAnnouncementsCard announcements={internalAnnouncements} isAdmin={isAdmin} />
       </div>
 
