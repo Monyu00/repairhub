@@ -306,6 +306,9 @@ export async function queryTickets(
 
   let query = supabase.from("tickets").select(selectQuery, { count: "exact" });
 
+  // Notes count mirrors the detail page's progress notes (type "note"), excluding system status_change trail.
+  query = query.filter("ticket_notes.type", "eq", "note");
+
   if (id) {
     query = query.eq("id", id);
   }

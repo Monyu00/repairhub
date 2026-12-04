@@ -134,6 +134,10 @@ function createTechnicianQueueAdapter({
         operations.push({ method: "in", args });
         return builder;
       },
+      filter: (...args: unknown[]) => {
+        operations.push({ method: "filter", args });
+        return builder;
+      },
       order: (...args: unknown[]) => {
         operations.push({ method: "order", args });
         return builder;
@@ -186,6 +190,7 @@ test("getPublicTickets applies default active statuses, public filters, paginati
   assert.deepEqual(
     operations.filter(({ method }) => method === "filter").map(({ args }) => args),
     [
+      ["ticket_notes.type", "eq", "note"],
       ["building.id", "eq", buildingId],
       ["space.building_id", "eq", buildingId],
     ],
@@ -249,7 +254,7 @@ test("getMyTickets fails closed when the read fails", async () => {
     });
 
     assert.deepEqual(result, { tickets: [], totalCount: 0 });
-    assert.equal(operations.length, 4);
+    assert.equal(operations.length, 5);
   } finally {
     console.error = originalConsoleError;
   }
@@ -292,7 +297,7 @@ test("getPublicTickets fails closed when the read fails", async () => {
     const result = await getPublicTickets(adapter, { page: 1, pageSize: 5 });
 
     assert.deepEqual(result, { tickets: [], totalCount: 0 });
-    assert.equal(operations.length, 4);
+    assert.equal(operations.length, 5);
   } finally {
     console.error = originalConsoleError;
   }
@@ -354,7 +359,7 @@ test("getTechnicianQueueTickets fails closed when the ticket read fails", async 
     });
 
     assert.deepEqual(result, { tickets: [], totalCount: 0, subscribedCategoryIds: [categoryId] });
-    assert.equal(operations.length, 6);
+    assert.equal(operations.length, 7);
   } finally {
     console.error = originalConsoleError;
   }

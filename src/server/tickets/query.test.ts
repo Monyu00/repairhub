@@ -10,6 +10,26 @@ import test from "node:test";
 
 const viewer = { role: null };
 
+test("queryTickets counts only progress notes via the embedded type filter", async () => {
+  const requests: string[] = [];
+  const supabase = createClient("http://localhost", "test-key", {
+    global: {
+      fetch: async (input) => {
+        requests.push(input.toString());
+        return new Response("[]", {
+          headers: { "content-range": "*/0", "content-type": "application/json" },
+        });
+      },
+    },
+  }) as unknown as SupabaseClient<Database>;
+
+  await queryTickets(supabase, { viewerContext: viewer });
+
+  assert.equal(requests.length, 1);
+  const params = new URL(requests[0]).searchParams;
+  assert.equal(params.get("ticket_notes.type"), "eq.note");
+});
+
 test("normalizeTicketRow maps the embedded ticket_notes count", () => {
   const record = normalizeTicketRow(
     {
