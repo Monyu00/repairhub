@@ -239,7 +239,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     if (view === "board") {
       return (
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
             {KANBAN_COLUMNS.map((column) => (
               <KanbanColumnPanel
                 key={column}
@@ -247,6 +247,8 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
                 tickets={ticketsByColumn(column)}
                 canViewReporter={canViewReporter}
                 returnTo={returnTo}
+                onClaim={handleClaim}
+                onSendCompletion={setCompletionTicket}
                 isLoading={column === "pending" && isLoadingQueue}
                 emptyHint={column === "pending" ? pendingEmptyHint : COLUMN_EMPTY_HINTS[column]}
               />
@@ -300,6 +302,8 @@ interface KanbanColumnPanelProps {
   tickets: TicketRecord[];
   canViewReporter: boolean;
   returnTo?: string;
+  onClaim?: (ticket: TicketRecord) => void | Promise<void>;
+  onSendCompletion?: (ticket: TicketRecord) => void;
   isLoading: boolean;
   emptyHint: string;
 }
@@ -309,6 +313,8 @@ function KanbanColumnPanel({
   tickets,
   canViewReporter,
   returnTo,
+  onClaim,
+  onSendCompletion,
   isLoading,
   emptyHint,
 }: KanbanColumnPanelProps) {
@@ -316,7 +322,7 @@ function KanbanColumnPanel({
   const presentation = getTicketStatusPresentation(column);
 
   return (
-    <section className="bg-muted/30 flex min-h-64 flex-col rounded-xl border p-3">
+    <section className="bg-muted/30 flex min-h-64 w-[85vw] shrink-0 snap-start flex-col rounded-xl border p-3 sm:w-auto sm:shrink">
       <header className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className={cn("size-2 shrink-0 rounded-full", presentation.dotClass)} aria-hidden="true" />
@@ -348,6 +354,8 @@ function KanbanColumnPanel({
               ticket={ticket}
               canViewReporter={canViewReporter}
               returnTo={returnTo}
+              onClaim={onClaim}
+              onSendCompletion={onSendCompletion}
             />
           ))}
       </div>
@@ -366,10 +374,14 @@ function DraggableKanbanCard({
   ticket,
   canViewReporter,
   returnTo,
+  onClaim,
+  onSendCompletion,
 }: {
   ticket: TicketRecord;
   canViewReporter: boolean;
   returnTo?: string;
+  onClaim?: (ticket: TicketRecord) => void | Promise<void>;
+  onSendCompletion?: (ticket: TicketRecord) => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: ticket.id,
@@ -378,7 +390,15 @@ function DraggableKanbanCard({
 
   return (
     <div ref={setNodeRef} className={cn("relative", isDragging && "opacity-40")}>
-      <KanbanCard ticket={ticket} canViewReporter={canViewReporter} showHandleSpace returnTo={returnTo} />
+      <KanbanCard
+        ticket={ticket}
+        canViewReporter={canViewReporter}
+        showHandleSpace
+        returnTo={returnTo}
+        onClaim={onClaim}
+        onSendCompletion={onSendCompletion}
+        mobileOnlyActions
+      />
       <button
         type="button"
         {...listeners}
