@@ -9,6 +9,7 @@ import {
   Package,
   QrCode,
   Settings,
+  SquareKanban,
 } from "lucide-react";
 
 import type { UserRole } from "@/lib/users/projection";
@@ -22,6 +23,13 @@ interface QuickLink {
 }
 
 const quickLinks: QuickLink[] = [
+  {
+    title: "維修看板",
+    description: "檢視待處理與我的維修案件",
+    href: "/dashboard/kanban",
+    icon: SquareKanban,
+    roles: ["technician"],
+  },
   {
     title: "報修單管理",
     description: "檢視、審核、指派與更新案件",

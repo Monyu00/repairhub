@@ -18,6 +18,7 @@ export default async function DashboardPage() {
 
   const isAdmin = session.role === "admin";
   const roleName = isAdmin ? "系統管理者" : "維修技師";
+  const openQueueHref = isAdmin ? "/dashboard/tickets" : "/dashboard/kanban";
   const viewerContext = { role: session.role, userId: session.userId };
   const [summary, internalAnnouncements] = await Promise.all([
     fetchDashboardSummary(session.supabase, viewerContext),
@@ -61,7 +62,11 @@ export default async function DashboardPage() {
       <DashboardSummaryCards summary={summary} isAdmin={isAdmin} />
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <DashboardOpenQueue tickets={summary.openTickets} />
+        <DashboardOpenQueue
+          tickets={summary.openTickets}
+          viewAllHref={openQueueHref}
+          viewAllLabel={isAdmin ? "查看全部" : "前往看板"}
+        />
         <DashboardAnnouncementsCard announcements={internalAnnouncements} isAdmin={isAdmin} />
       </div>
 

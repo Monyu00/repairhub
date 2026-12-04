@@ -134,6 +134,10 @@ function createTechnicianQueueAdapter({
         operations.push({ method: "in", args });
         return builder;
       },
+      filter: (...args: unknown[]) => {
+        operations.push({ method: "filter", args });
+        return builder;
+      },
       order: (...args: unknown[]) => {
         operations.push({ method: "order", args });
         return builder;
@@ -186,6 +190,7 @@ test("getPublicTickets applies default active statuses, public filters, paginati
   assert.deepEqual(
     operations.filter(({ method }) => method === "filter").map(({ args }) => args),
     [
+      ["ticket_notes.type", "eq", "note"],
       ["building.id", "eq", buildingId],
       ["space.building_id", "eq", buildingId],
     ],
@@ -249,7 +254,7 @@ test("getMyTickets fails closed when the read fails", async () => {
     });
 
     assert.deepEqual(result, { tickets: [], totalCount: 0 });
-    assert.equal(operations.length, 4);
+    assert.equal(operations.length, 5);
   } finally {
     console.error = originalConsoleError;
   }
@@ -292,7 +297,7 @@ test("getPublicTickets fails closed when the read fails", async () => {
     const result = await getPublicTickets(adapter, { page: 1, pageSize: 5 });
 
     assert.deepEqual(result, { tickets: [], totalCount: 0 });
-    assert.equal(operations.length, 4);
+    assert.equal(operations.length, 5);
   } finally {
     console.error = originalConsoleError;
   }
@@ -354,7 +359,7 @@ test("getTechnicianQueueTickets fails closed when the ticket read fails", async 
     });
 
     assert.deepEqual(result, { tickets: [], totalCount: 0, subscribedCategoryIds: [categoryId] });
-    assert.equal(operations.length, 6);
+    assert.equal(operations.length, 7);
   } finally {
     console.error = originalConsoleError;
   }
@@ -381,7 +386,7 @@ test("getRepairRecords limits technicians to their assigned tickets", async () =
   const rows = [
     {
       id: "own",
-      status: "in_progress",
+      status: "closed",
       assigned_to: "00000000-0000-4000-8000-000000000003",
       description: "own ticket",
       created_at: "2026-01-02T00:00:00.000Z",
@@ -389,7 +394,7 @@ test("getRepairRecords limits technicians to their assigned tickets", async () =
     },
     {
       id: "other",
-      status: "completed",
+      status: "closed",
       assigned_to: "00000000-0000-4000-8000-000000000004",
       description: "other ticket",
       created_at: "2026-01-01T00:00:00.000Z",
@@ -418,7 +423,7 @@ test("getRepairRecords scopes admin records by the selected technician", async (
   const rows = [
     {
       id: "first-technician",
-      status: "completed",
+      status: "closed",
       assigned_to: "00000000-0000-4000-8000-000000000003",
       created_at: "2026-01-02T00:00:00.000Z",
       updated_at: "2026-01-02T00:00:00.000Z",
@@ -463,7 +468,7 @@ test("getRepairRecords scopes admin records by the selected technician", async (
   );
 });
 
-test("getRepairRecords defaults to valid repair record statuses", async () => {
+test("getRepairRecords returns only closed tickets by default", async () => {
   const rows = [
     {
       id: "pending",
@@ -509,14 +514,14 @@ test("getRepairRecords defaults to valid repair record statuses", async () => {
 
   assert.deepEqual(
     result.tickets.map(({ id }) => id),
-    ["in-progress", "completed", "closed"],
+    ["closed"],
   );
 });
 
 test("getRepairRecords sorts by newest first and paginates by page", async () => {
   const rows = Array.from({ length: 12 }, (_, index) => ({
     id: `ticket-${index + 1}`,
-    status: "completed",
+    status: "closed",
     created_at: `2026-01-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
     updated_at: `2026-01-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
   }));
@@ -542,7 +547,7 @@ test("getRepairRecords sorts by newest first and paginates by page", async () =>
 
 test("getRepairRecords fails closed for a malformed technician filter", async () => {
   const { adapter, lookups } = createRowAdapter({
-    rows: [{ id: "ticket", status: "completed" }],
+    rows: [{ id: "ticket", status: "closed" }],
   });
 
   const result = await getRepairRecords(adapter, {
@@ -560,28 +565,11 @@ test("getRepairRecords fails closed for a malformed technician filter", async ()
   assert.equal(lookups(), 0);
 });
 
-test("getRepairRecords fails closed for an invalid status", async () => {
-  const { adapter, lookups } = createRowAdapter();
-
-  const result = await getRepairRecords(adapter, {
-    status: "invalid",
-    page: "1",
-    viewer: {
-      role: "admin",
-      userId: "00000000-0000-4000-8000-000000000002",
-      email: null,
-    },
-  });
-
-  assert.deepEqual(result, { tickets: [], totalCount: 0, page: 1, pageSize: 10 });
-  assert.equal(lookups(), 0);
-});
-
 test("getRepairRecords fails closed when the read fails", async () => {
   const originalConsoleError = console.error;
   console.error = () => undefined;
   const { adapter } = createRowAdapter({
-    rows: [{ id: "ticket", status: "completed" }],
+    rows: [{ id: "ticket", status: "closed" }],
     error: { message: "read failed" },
   });
 

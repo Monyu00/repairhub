@@ -28,6 +28,7 @@ function createDetail(status: (typeof statuses)[number], assignedTo: string): Ti
       technicianName: "技師",
       rating: null,
       ratedAt: null,
+      notesCount: 0,
       createdAt: "2026-11-08T00:00:00.000Z",
       updatedAt: "2026-11-08T00:00:00.000Z",
     },

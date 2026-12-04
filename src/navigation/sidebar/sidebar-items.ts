@@ -8,6 +8,7 @@ import {
   Package,
   QrCode,
   Settings,
+  SquareKanban,
 } from "lucide-react";
 
 import type { UserRole } from "@/lib/users/projection";
@@ -52,6 +53,13 @@ export const sidebarItems: NavGroup[] = [
     label: "維修管理",
     roles: ["admin", "technician"],
     items: [
+      {
+        id: "kanban",
+        title: "維修看板",
+        url: "/dashboard/kanban",
+        icon: SquareKanban,
+        roles: ["technician"],
+      },
       {
         id: "tickets",
         title: "報修單管理",

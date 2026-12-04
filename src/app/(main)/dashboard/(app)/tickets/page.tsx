@@ -101,8 +101,6 @@ export default async function Page({ searchParams }: PageProps) {
           pageSize={PAGE_SIZE}
           filterOptions={filterOptions}
           canViewReporter={canViewReporter}
-          userId={session?.userId ?? null}
-          userRole={userRole}
         />
       </Suspense>
     </div>

@@ -152,6 +152,14 @@ _Avoid_: today, UTC date, browser date
 The act of a technician voluntarily taking ownership of a pending ticket. Atomic operation — only one technician can successfully claim a given ticket.
 _Avoid_: Accept, take, pick up
 
+**Kanban Board** (維修看板):
+The Technician's page presenting active Tickets in two views: Board View and Table View. The Table View is for review; Claim and Completion happen on the Board View.
+_Avoid_: task board, 看板管理, dashboard
+
+**Board View** (看板視圖):
+The Kanban Board's three-column view (Pending, In Progress, Completed) where Claim and Completion happen by dragging cards; it excludes Closed Tickets.
+_Avoid_: kanban page, column view, dashboard
+
 **Completion Summary**:
 Technician-provided notes describing the repair, parts replaced, or follow-up recommendations recorded at Completion.
 _Avoid_: Closure note, progress note, repair description

@@ -49,6 +49,7 @@ export interface TicketRecord {
   technicianName: string | null;
   rating: number | null;
   ratedAt: string | null;
+  notesCount: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -204,9 +205,17 @@ export function normalizeTicketRow(raw: unknown, viewer: ViewerContext): TicketR
     technicianName: assignedTechnician?.displayName ?? null,
     rating: typeof t.rating === "number" ? t.rating : null,
     ratedAt: typeof t.rated_at === "string" ? t.rated_at : null,
+    notesCount: normalizeNotesCount(t.ticket_notes),
     createdAt: String(t.created_at ?? ""),
     updatedAt: String(t.updated_at ?? ""),
   };
+}
+
+function normalizeNotesCount(raw: unknown): number {
+  const first = Array.isArray(raw) ? raw[0] : null;
+  if (!first || typeof first !== "object") return 0;
+  const count = (first as RawRecord).count;
+  return typeof count === "number" ? count : 0;
 }
 
 /**
@@ -277,6 +286,7 @@ export async function queryTickets(
     assigned_to,
     rating,
     rated_at,
+    ticket_notes(count),
     created_at,
     updated_at,
     category:categories(id, name),
@@ -295,6 +305,9 @@ export async function queryTickets(
   `;
 
   let query = supabase.from("tickets").select(selectQuery, { count: "exact" });
+
+  // Notes count mirrors the detail page's progress notes (type "note"), excluding system status_change trail.
+  query = query.filter("ticket_notes.type", "eq", "note");
 
   if (id) {
     query = query.eq("id", id);

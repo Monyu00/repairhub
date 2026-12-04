@@ -17,8 +17,11 @@ import {
   CommandList,
   CommandSeparator,
 } from "@/components/ui/command";
+import { useUser } from "@/hooks/use-user";
 import type { NavItem } from "@/navigation/sidebar/sidebar-items";
 import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
+
+import { filterNavGroups } from "./nav-main";
 
 type SearchItem = {
   id: string;
@@ -27,32 +30,6 @@ type SearchItem = {
   url: string;
   icon?: NavItem["icon"];
 };
-
-const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
-  group.items.flatMap((item) => {
-    const items: SearchItem[] = [
-      {
-        id: item.id,
-        group: group.label ?? "主要",
-        label: item.title,
-        url: item.url,
-        icon: item.icon,
-      },
-    ];
-    if (item.children) {
-      for (const child of item.children) {
-        items.push({
-          id: child.id,
-          group: group.label ?? item.title,
-          label: `${item.title} - ${child.title}`,
-          url: child.url,
-          icon: item.icon,
-        });
-      }
-    }
-    return items;
-  }),
-);
 
 function groupBy(items: SearchItem[]) {
   const groups = [...new Set(items.map((item) => item.group))];
@@ -66,6 +43,36 @@ export function SearchDialog() {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useRouter();
+  const user = useUser();
+
+  const searchItems = React.useMemo(() => {
+    const role = user?.role;
+    return filterNavGroups(sidebarItems, role).flatMap((group) =>
+      group.items.flatMap((item) => {
+        const items: SearchItem[] = [
+          {
+            id: item.id,
+            group: group.label ?? "主要",
+            label: item.title,
+            url: item.url,
+            icon: item.icon,
+          },
+        ];
+        if (item.children) {
+          for (const child of item.children) {
+            items.push({
+              id: child.id,
+              group: group.label ?? item.title,
+              label: `${item.title} - ${child.title}`,
+              url: child.url,
+              icon: item.icon,
+            });
+          }
+        }
+        return items;
+      }),
+    );
+  }, [user?.role]);
 
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
