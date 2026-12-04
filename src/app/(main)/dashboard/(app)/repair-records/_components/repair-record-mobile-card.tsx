@@ -4,7 +4,6 @@ import Link from "next/link";
 
 import { Calendar, MapPin, User, Wrench } from "lucide-react";
 
-import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
 
@@ -34,7 +33,6 @@ export function RepairRecordMobileCard({ record, isAdmin, href }: RepairRecordMo
             </span>
             <span className="bg-muted rounded px-1.5 py-0.5 text-xs font-medium">{record.category.name}</span>
           </div>
-          <TicketStatusBadge status={record.status} />
         </div>
 
         <div className="space-y-1.5 text-xs">

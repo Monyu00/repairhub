@@ -7,7 +7,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { ChevronLeftIcon, ChevronRightIcon, ClipboardX, FilterX, Search, Wrench } from "lucide-react";
 
-import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
@@ -48,9 +47,6 @@ export function RepairRecordTableRow({ record, isAdmin, href }: RepairRecordTabl
         >
           #{record.id.slice(0, 8)}
         </Link>
-      </TableCell>
-      <TableCell className="py-3">
-        <TicketStatusBadge status={record.status} />
       </TableCell>
       <TableCell className="py-3 text-xs font-medium">{record.category.name}</TableCell>
       <TableCell className="py-3 text-xs">
@@ -104,7 +100,6 @@ export function RepairRecordsContent({
   const searchParamQuery = searchParams.get("q") ?? "";
   const [searchTerm, setSearchTerm] = useState(searchParamQuery);
 
-  const selectedStatus = searchParams.get("status") ?? "all";
   const selectedTechnician = searchParams.get("technician") ?? "all";
 
   const totalPages = Math.ceil(totalCount / pageSize) || 1;
@@ -162,14 +157,13 @@ export function RepairRecordsContent({
     });
   };
 
-  const hasActiveFilters =
-    Boolean(searchParamQuery) || selectedStatus !== "all" || (isAdmin && selectedTechnician !== "all");
+  const hasActiveFilters = Boolean(searchParamQuery) || (isAdmin && selectedTechnician !== "all");
 
-  let emptyDescription = "您目前尚未接單或被指派任何維修案件。可至「報修單管理」的待處理接單分頁查看可承接案件。";
+  let emptyDescription = "您目前尚無已結案的維修單據。可至「維修看板」接單並回報完工。";
   if (hasActiveFilters) {
-    emptyDescription = "找不到符合目前篩選條件的維修紀錄，請嘗試切換狀態、維修人員或搜尋關鍵字。";
+    emptyDescription = "找不到符合目前篩選條件的維修紀錄，請嘗試調整維修人員或搜尋關鍵字。";
   } else if (isAdmin) {
-    emptyDescription = "目前系統中尚無進行中或已完成的維修單據紀錄。";
+    emptyDescription = "目前系統中尚無已結案的維修單據紀錄。";
   }
 
   return (
@@ -188,22 +182,6 @@ export function RepairRecordsContent({
               onChange={(e) => setSearchTerm(e.target.value)}
               className="h-8 pl-8 text-xs"
             />
-          </div>
-
-          {/* Status Filter */}
-          <div className="flex items-center gap-1.5">
-            <span className="text-muted-foreground text-xs">狀態：</span>
-            <Select value={selectedStatus} onValueChange={(val) => updateFilters({ status: val })} disabled={isPending}>
-              <SelectTrigger aria-label="依狀態篩選維修紀錄" className="h-8 w-[130px] text-xs">
-                <SelectValue placeholder="維修狀態" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">全部狀態</SelectItem>
-                <SelectItem value="in_progress">維修中</SelectItem>
-                <SelectItem value="completed">已完工</SelectItem>
-                <SelectItem value="closed">已結案</SelectItem>
-              </SelectContent>
-            </Select>
           </div>
 
           {/* Technician Filter (Admin only) */}
@@ -269,7 +247,6 @@ export function RepairRecordsContent({
               <TableHeader className="bg-muted/40">
                 <TableRow>
                   <TableHead className="h-10 w-[110px] text-xs font-semibold">單據編號</TableHead>
-                  <TableHead className="h-10 w-[100px] text-xs font-semibold">狀態</TableHead>
                   <TableHead className="h-10 w-[120px] text-xs font-semibold">類別</TableHead>
                   <TableHead className="h-10 text-xs font-semibold">地點</TableHead>
                   <TableHead className="h-10 min-w-[200px] text-xs font-semibold">報修描述</TableHead>

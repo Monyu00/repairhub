@@ -49,7 +49,7 @@ export interface RepairRecordsResult extends QueryTicketsResult {
 }
 
 const PUBLIC_TICKET_STATUSES: TicketStatus[] = ["pending", "in_progress", "completed"];
-const REPAIR_RECORDS_STATUSES: TicketStatus[] = ["in_progress", "completed", "closed"];
+const REPAIR_RECORDS_STATUSES: TicketStatus[] = ["closed"];
 const REPAIR_RECORDS_PAGE_SIZE = 10;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

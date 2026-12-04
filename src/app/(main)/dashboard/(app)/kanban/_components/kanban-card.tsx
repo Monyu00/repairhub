@@ -1,65 +1,34 @@
 "use client";
 
-import { useState } from "react";
-
 import Link from "next/link";
 
-import { Calendar, Hand, Loader2, Mail, MapPin, Phone, User } from "lucide-react";
+import { Calendar, Mail, MapPin, Phone, User } from "lucide-react";
 
-import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
 import type { TicketRecord } from "@/server/tickets/query";
 
-interface PendingTicketCardProps {
+interface KanbanCardProps {
   ticket: TicketRecord;
   canViewReporter: boolean;
-  onClaim: (ticketId: string) => Promise<void>;
 }
 
-export function PendingTicketCard({ ticket, canViewReporter, onClaim }: PendingTicketCardProps) {
-  const [isClaiming, setIsClaiming] = useState(false);
-
+export function KanbanCard({ ticket, canViewReporter }: KanbanCardProps) {
   const formattedDate = ticket.createdAt ? formatTicketDate(ticket.createdAt) : "-";
 
-  const handleClaimClick = async () => {
-    setIsClaiming(true);
-    try {
-      await onClaim(ticket.id);
-    } finally {
-      setIsClaiming(false);
-    }
-  };
-
   return (
-    <Card className="group hover:border-primary/40 focus-within:border-primary/40 relative cursor-pointer shadow-2xs transition-colors">
-      <Link
-        href={`/dashboard/tickets/${ticket.id}`}
-        aria-label={`查看報修單 ${ticket.id.slice(0, 8)}`}
-        className="focus-visible:ring-ring absolute inset-0 z-0 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-inset"
-      />
+    <Card className="group hover:border-primary/40 focus-within:border-primary/40 shadow-2xs transition-colors">
       <CardContent className="space-y-3 p-4">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
-            <span className="text-muted-foreground group-hover:text-primary font-mono text-xs font-semibold transition-colors">
-              #{ticket.id.slice(0, 8)}
-            </span>
-            <span className="text-foreground block text-xs font-medium">{ticket.category.name}</span>
-          </div>
-
-          <div className="relative z-10 flex shrink-0 items-center gap-2">
-            <TicketStatusBadge status={ticket.status} />
-            <Button
-              size="xs"
-              variant="default"
-              className="h-6 gap-1 px-2 text-xs"
-              onClick={handleClaimClick}
-              disabled={isClaiming}
+            <Link
+              href={`/dashboard/tickets/${ticket.id}`}
+              aria-label={`查看報修單 ${ticket.id.slice(0, 8)}`}
+              className="focus-visible:ring-ring text-muted-foreground group-hover:text-primary relative z-10 font-mono text-xs font-semibold transition-colors outline-none focus-visible:ring-2"
             >
-              {isClaiming ? <Loader2 className="size-3 animate-spin" /> : <Hand className="size-3" />}
-              {isClaiming ? "接單中..." : "立即接單"}
-            </Button>
+              #{ticket.id.slice(0, 8)}
+            </Link>
+            <span className="text-foreground block text-xs font-medium">{ticket.category.name}</span>
           </div>
         </div>
 

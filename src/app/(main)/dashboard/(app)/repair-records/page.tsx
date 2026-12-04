@@ -9,7 +9,7 @@ import type { TechnicianOption } from "./_components/repair-records-types";
 
 export const metadata: Metadata = {
   title: "維修紀錄 - 南臺校園維修通報系統",
-  description: "查看維修人員承接之維修紀錄，追蹤處理中、已完工與已結案單據。",
+  description: "查看已結案之維修紀錄。",
 };
 
 interface PageProps {
@@ -82,7 +82,7 @@ export default async function Page({ searchParams }: PageProps) {
         <div>
           <h1 className="text-foreground text-2xl font-bold tracking-tight">維修紀錄</h1>
           <p className="text-muted-foreground text-sm">
-            {isAdmin ? "檢視與追蹤全校各維修人員之接單及完工紀錄" : "檢視您承接的所有維修單據及處理進度"}
+            {isAdmin ? "檢視與追蹤全校各維修人員之已結案維修紀錄" : "檢視您已結案的維修單據"}
           </p>
         </div>
       </div>
