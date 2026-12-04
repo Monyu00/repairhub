@@ -247,8 +247,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
                 tickets={ticketsByColumn(column)}
                 canViewReporter={canViewReporter}
                 returnTo={returnTo}
-                onClaim={handleClaim}
-                onSendCompletion={setCompletionTicket}
+                actions={{ onClaim: handleClaim, onSendCompletion: setCompletionTicket }}
                 isLoading={column === "pending" && isLoadingQueue}
                 emptyHint={column === "pending" ? pendingEmptyHint : COLUMN_EMPTY_HINTS[column]}
               />
@@ -302,10 +301,14 @@ interface KanbanColumnPanelProps {
   tickets: TicketRecord[];
   canViewReporter: boolean;
   returnTo?: string;
-  onClaim?: (ticket: TicketRecord) => void | Promise<void>;
-  onSendCompletion?: (ticket: TicketRecord) => void;
+  actions: KanbanCardActions;
   isLoading: boolean;
   emptyHint: string;
+}
+
+interface KanbanCardActions {
+  onClaim: (ticket: TicketRecord) => void | Promise<void>;
+  onSendCompletion: (ticket: TicketRecord) => void;
 }
 
 function KanbanColumnPanel({
@@ -313,8 +316,7 @@ function KanbanColumnPanel({
   tickets,
   canViewReporter,
   returnTo,
-  onClaim,
-  onSendCompletion,
+  actions,
   isLoading,
   emptyHint,
 }: KanbanColumnPanelProps) {
@@ -354,8 +356,7 @@ function KanbanColumnPanel({
               ticket={ticket}
               canViewReporter={canViewReporter}
               returnTo={returnTo}
-              onClaim={onClaim}
-              onSendCompletion={onSendCompletion}
+              actions={actions}
             />
           ))}
       </div>
@@ -374,14 +375,12 @@ function DraggableKanbanCard({
   ticket,
   canViewReporter,
   returnTo,
-  onClaim,
-  onSendCompletion,
+  actions,
 }: {
   ticket: TicketRecord;
   canViewReporter: boolean;
   returnTo?: string;
-  onClaim?: (ticket: TicketRecord) => void | Promise<void>;
-  onSendCompletion?: (ticket: TicketRecord) => void;
+  actions: KanbanCardActions;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: ticket.id,
@@ -395,9 +394,9 @@ function DraggableKanbanCard({
         canViewReporter={canViewReporter}
         showHandleSpace
         returnTo={returnTo}
-        onClaim={onClaim}
-        onSendCompletion={onSendCompletion}
-        mobileOnlyActions
+        onClaim={actions.onClaim}
+        onSendCompletion={actions.onSendCompletion}
+        hideActionsOnDesktop
       />
       <button
         type="button"
