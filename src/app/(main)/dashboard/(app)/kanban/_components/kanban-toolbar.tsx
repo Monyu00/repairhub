@@ -28,6 +28,10 @@ export function KanbanToolbar({ view }: KanbanToolbarProps) {
     (updates: Record<string, string | null>) => {
       const params = new URLSearchParams(searchParams.toString());
 
+      if (!("page" in updates)) {
+        params.delete("page");
+      }
+
       for (const [key, value] of Object.entries(updates)) {
         if (value === null || value === "") {
           params.delete(key);

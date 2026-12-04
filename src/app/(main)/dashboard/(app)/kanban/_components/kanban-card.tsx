@@ -1,11 +1,13 @@
-"use client";
+import { useState } from "react";
 
 import Link from "next/link";
 
-import { Calendar, Mail, MapPin, Phone, User } from "lucide-react";
+import { Calendar, CheckCircle2, Hand, Mail, MapPin, Phone, User } from "lucide-react";
 
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { TicketRecord } from "@/server/tickets/query";
@@ -16,6 +18,8 @@ interface KanbanCardProps {
   showStatus?: boolean;
   showHandleSpace?: boolean;
   returnTo?: string;
+  onClaim?: (ticket: TicketRecord) => void | Promise<void>;
+  onSendCompletion?: (ticket: TicketRecord) => void;
 }
 
 export function KanbanCard({
@@ -24,6 +28,8 @@ export function KanbanCard({
   showStatus = false,
   showHandleSpace = false,
   returnTo,
+  onClaim,
+  onSendCompletion,
 }: KanbanCardProps) {
   const formattedDate = ticket.createdAt ? formatTicketDate(ticket.createdAt) : "-";
   const returnToSuffix = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
@@ -50,7 +56,22 @@ export function KanbanCard({
             <span className="text-foreground block text-xs font-medium">{ticket.category.name}</span>
           </div>
 
-          {showStatus && <TicketStatusBadge status={ticket.status} />}
+          <div className="relative z-10 flex flex-col items-end gap-1.5">
+            {showStatus && <TicketStatusBadge status={ticket.status} />}
+            {onClaim && ticket.status === "pending" && <KanbanClaimButton ticket={ticket} onClaim={onClaim} />}
+            {onSendCompletion && ticket.status === "in_progress" && (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                className="h-6 gap-1 px-2 text-xs"
+                onClick={() => onSendCompletion(ticket)}
+              >
+                <CheckCircle2 className="size-3" />
+                <span>送出完工</span>
+              </Button>
+            )}
+          </div>
         </div>
 
         <div className="space-y-1 text-xs">
@@ -95,5 +116,36 @@ export function KanbanCard({
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+export function KanbanClaimButton({
+  ticket,
+  onClaim,
+}: {
+  ticket: TicketRecord;
+  onClaim: (ticket: TicketRecord) => void | Promise<void>;
+}) {
+  const [isClaiming, setIsClaiming] = useState(false);
+
+  return (
+    <Button
+      type="button"
+      size="xs"
+      variant="default"
+      className="h-6 gap-1 px-2 text-xs"
+      disabled={isClaiming}
+      onClick={async () => {
+        setIsClaiming(true);
+        try {
+          await onClaim(ticket);
+        } finally {
+          setIsClaiming(false);
+        }
+      }}
+    >
+      {isClaiming ? <Spinner className="size-3" /> : <Hand className="size-3" />}
+      <span>{isClaiming ? "接單中..." : "接單"}</span>
+    </Button>
   );
 }

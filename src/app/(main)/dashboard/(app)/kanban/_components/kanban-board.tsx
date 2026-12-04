@@ -269,7 +269,15 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
       );
     }
 
-    return <KanbanTableView tickets={sortedTickets} canViewReporter={canViewReporter} returnTo={returnTo} />;
+    return (
+      <KanbanTableView
+        tickets={sortedTickets}
+        canViewReporter={canViewReporter}
+        returnTo={returnTo}
+        onClaim={handleClaim}
+        onSendCompletion={setCompletionTicket}
+      />
+    );
   };
 
   return (

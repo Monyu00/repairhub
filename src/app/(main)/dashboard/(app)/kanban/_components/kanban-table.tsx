@@ -1,38 +1,71 @@
 "use client";
 
-import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useTransition } from "react";
 
-import { ArrowUpDown, ClipboardX } from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+
+import { ArrowUpDown, CheckCircle2, ChevronLeftIcon, ChevronRightIcon, ClipboardX } from "lucide-react";
 
 import { toggleTicketSortParam } from "@/app/(main)/dashboard/(app)/tickets/_components/ticket-url-state";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
+import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
 import type { TicketRecord } from "@/server/tickets/query";
 
-import { KanbanCard } from "./kanban-card";
+import { KanbanCard, KanbanClaimButton } from "./kanban-card";
+
+const KANBAN_TABLE_PAGE_SIZE = 10;
 
 interface KanbanTableViewProps {
   tickets: TicketRecord[];
   canViewReporter: boolean;
   returnTo?: string;
+  onClaim?: (ticket: TicketRecord) => void | Promise<void>;
+  onSendCompletion?: (ticket: TicketRecord) => void;
 }
 
-export function KanbanTableView({ tickets, canViewReporter, returnTo }: KanbanTableViewProps) {
+export function KanbanTableView({
+  tickets,
+  canViewReporter,
+  returnTo,
+  onClaim,
+  onSendCompletion,
+}: KanbanTableViewProps) {
+  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [isPending, startTransition] = useTransition();
 
   const createSortUrl = () => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("sort", toggleTicketSortParam(searchParams.get("sort") ?? undefined));
+    params.delete("page");
     return `${pathname}?${params.toString()}`;
   };
 
   const returnToSuffix = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
 
-  if (tickets.length === 0) {
+  const total = tickets.length;
+  const totalPages = Math.ceil(total / KANBAN_TABLE_PAGE_SIZE) || 1;
+  const requestedPage = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
+  const page = Math.min(requestedPage, totalPages);
+  const pagedTickets = tickets.slice((page - 1) * KANBAN_TABLE_PAGE_SIZE, page * KANBAN_TABLE_PAGE_SIZE);
+
+  const updatePage = (newPage: number) => {
+    if (newPage < 1 || newPage > totalPages || newPage === page) return;
+
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("page", newPage.toString());
+    startTransition(() => {
+      router.push(`${pathname}?${params.toString()}`);
+    });
+  };
+
+  if (total === 0) {
     return (
       <Empty className="bg-card/40 my-8 border border-dashed py-12">
         <EmptyMedia variant="icon">
@@ -47,7 +80,7 @@ export function KanbanTableView({ tickets, canViewReporter, returnTo }: KanbanTa
   }
 
   return (
-    <>
+    <div className="space-y-4">
       {/* Desktop Table View */}
       <div className="bg-card/70 hidden overflow-hidden rounded-xl border shadow-2xs backdrop-blur-xs md:block">
         <Table>
@@ -69,10 +102,11 @@ export function KanbanTableView({ tickets, canViewReporter, returnTo }: KanbanTa
                   <ArrowUpDown className="ml-0.5 inline size-3" />
                 </Link>
               </TableHead>
+              <TableHead className="h-10 w-[90px] text-xs font-semibold">操作</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {tickets.map((ticket) => {
+            {pagedTickets.map((ticket) => {
               const detailHref = `/dashboard/tickets/${ticket.id}${returnToSuffix}`;
 
               return (
@@ -110,6 +144,24 @@ export function KanbanTableView({ tickets, canViewReporter, returnTo }: KanbanTa
                   <TableCell className="text-muted-foreground py-3 text-xs whitespace-nowrap">
                     {ticket.createdAt ? formatTicketDate(ticket.createdAt) : "-"}
                   </TableCell>
+                  <TableCell className="py-3">
+                    {ticket.status === "pending" && onClaim && <KanbanClaimButton ticket={ticket} onClaim={onClaim} />}
+                    {ticket.status === "in_progress" && onSendCompletion && (
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        className="relative z-10 h-6 gap-1 px-2 text-xs"
+                        onClick={() => onSendCompletion(ticket)}
+                      >
+                        <CheckCircle2 className="size-3" />
+                        <span>送出完工</span>
+                      </Button>
+                    )}
+                    {ticket.status !== "pending" && ticket.status !== "in_progress" && (
+                      <span className="text-muted-foreground text-xs">-</span>
+                    )}
+                  </TableCell>
                 </TableRow>
               );
             })}
@@ -119,16 +171,65 @@ export function KanbanTableView({ tickets, canViewReporter, returnTo }: KanbanTa
 
       {/* Mobile List View */}
       <div className="grid gap-3 md:hidden">
-        {tickets.map((ticket) => (
+        {pagedTickets.map((ticket) => (
           <KanbanCard
             key={ticket.id}
             ticket={ticket}
             canViewReporter={canViewReporter}
             showStatus
             returnTo={returnTo}
+            onClaim={onClaim}
+            onSendCompletion={onSendCompletion}
           />
         ))}
       </div>
-    </>
+
+      {/* Pagination & Count */}
+      <div className="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
+        <div className="text-muted-foreground text-xs">
+          顯示第 <span className="text-foreground font-medium">{(page - 1) * KANBAN_TABLE_PAGE_SIZE + 1}</span> 到{" "}
+          <span className="text-foreground font-medium">{Math.min(page * KANBAN_TABLE_PAGE_SIZE, total)}</span> 筆，共{" "}
+          <span className="text-foreground font-medium">{total}</span> 筆維修案件
+        </div>
+
+        {totalPages > 1 && (
+          <Pagination className="mx-0 w-auto">
+            <PaginationContent>
+              <PaginationItem>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="default"
+                  aria-label="上一頁"
+                  disabled={page <= 1 || isPending}
+                  onClick={() => updatePage(page - 1)}
+                  className="pl-1.5!"
+                >
+                  <ChevronLeftIcon data-icon="inline-start" />
+                  <span className="hidden sm:block">上一頁</span>
+                </Button>
+              </PaginationItem>
+              <PaginationItem className="text-muted-foreground px-3 text-xs font-medium">
+                頁次 {page} / {totalPages}
+              </PaginationItem>
+              <PaginationItem>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="default"
+                  aria-label="下一頁"
+                  disabled={page >= totalPages || isPending}
+                  onClick={() => updatePage(page + 1)}
+                  className="pr-1.5!"
+                >
+                  <span className="hidden sm:block">下一頁</span>
+                  <ChevronRightIcon data-icon="inline-end" />
+                </Button>
+              </PaginationItem>
+            </PaginationContent>
+          </Pagination>
+        )}
+      </div>
+    </div>
   );
 }
