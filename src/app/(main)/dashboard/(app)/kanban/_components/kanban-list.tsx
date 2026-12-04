@@ -1,5 +1,8 @@
 "use client";
 
+import { ClipboardX } from "lucide-react";
+
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { TicketRecord } from "@/server/tickets/query";
 
 import { KanbanCard } from "./kanban-card";
@@ -11,7 +14,17 @@ interface KanbanListViewProps {
 
 export function KanbanListView({ tickets, canViewReporter }: KanbanListViewProps) {
   if (tickets.length === 0) {
-    return <p className="text-muted-foreground py-12 text-center text-sm">找不到符合條件的維修案件</p>;
+    return (
+      <Empty className="bg-card/40 my-8 border border-dashed py-12">
+        <EmptyMedia variant="icon">
+          <ClipboardX className="text-muted-foreground size-6" />
+        </EmptyMedia>
+        <EmptyHeader>
+          <EmptyTitle>目前無維修案件</EmptyTitle>
+          <EmptyDescription>找不到符合條件的維修案件，請調整搜尋條件。</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
   }
 
   return (

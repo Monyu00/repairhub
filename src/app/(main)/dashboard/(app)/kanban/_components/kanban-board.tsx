@@ -16,13 +16,13 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
-import { GripVertical, Loader2 } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { toast } from "sonner";
 
 import { fetchTechnicianQueue } from "@/app/(main)/dashboard/(app)/tickets/_actions/queue-actions";
-import { parseTicketSortParam } from "@/app/(main)/dashboard/(app)/tickets/_components/ticket-url-state";
 import { claimTicket } from "@/app/(main)/dashboard/(app)/tickets/[id]/_actions/ticket-actions";
 import { getTicketStatusPresentation } from "@/components/tickets/ticket-status";
+import { Spinner } from "@/components/ui/spinner";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { getTicketById, type TicketRecord } from "@/server/tickets/query";
@@ -33,7 +33,7 @@ import { KanbanListView } from "./kanban-list";
 import { KanbanTableView } from "./kanban-table";
 import { KanbanToolbar } from "./kanban-toolbar";
 import { getKanbanAction, isKanbanColumn, KANBAN_COLUMNS, type KanbanColumn } from "./kanban-transitions";
-import { matchesKanbanSearch, parseKanbanViewParam } from "./kanban-view-state";
+import { matchesKanbanSearch, parseKanbanSortParam, parseKanbanViewParam } from "./kanban-view-state";
 
 interface KanbanBoardProps {
   initialTickets: TicketRecord[];
@@ -59,7 +59,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
   const searchParams = useSearchParams();
   const view = parseKanbanViewParam(searchParams.get("view") ?? undefined);
   const query = searchParams.get("q") ?? "";
-  const sort = parseTicketSortParam(searchParams.get("sort") ?? undefined);
+  const sort = parseKanbanSortParam(searchParams.get("sort") ?? undefined);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -144,8 +144,19 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
           table: "tickets",
         },
         (payload) => {
-          const updatedRecord = payload.new as { id: string; status: string };
-          if (updatedRecord.status !== "pending") {
+          const updatedRecord = payload.new as { id: string; status: string; category_id: string };
+          if (updatedRecord.status === "pending" && subscribedCategoryIds.includes(updatedRecord.category_id)) {
+            void (async () => {
+              const fetched = await fetchSingleTicket(updatedRecord.id);
+              if (fetched && fetched.status === "pending") {
+                setPendingTickets((prev) => {
+                  if (prev.some((t) => t.id === fetched.id)) return prev;
+                  return [fetched, ...prev];
+                });
+                setTickets((prev) => prev.filter((t) => t.id !== fetched.id));
+              }
+            })();
+          } else if (updatedRecord.status !== "pending") {
             setPendingTickets((prev) => prev.filter((t) => t.id !== updatedRecord.id));
           }
         },
@@ -304,7 +315,7 @@ function KanbanColumnPanel({ column, tickets, canViewReporter, isLoading, emptyH
       >
         {isLoading && (
           <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-xs">
-            <Loader2 className="text-primary size-4 animate-spin" />
+            <Spinner className="text-primary size-4" />
             <span>載入待處理案件中...</span>
           </div>
         )}
@@ -340,7 +351,7 @@ function DraggableKanbanCard({ ticket, canViewReporter }: { ticket: TicketRecord
         type="button"
         {...listeners}
         {...attributes}
-        aria-label="拖曳以移動卡片"
+        aria-label={`拖曳以移動報修單 ${ticket.id.slice(0, 8)}`}
         className="focus-visible:ring-ring bg-muted/60 text-muted-foreground hover:bg-muted hover:text-foreground absolute top-1/2 left-0 z-20 flex h-12 w-6 -translate-y-1/2 cursor-grab touch-none items-center justify-center rounded-r-md outline-none focus-visible:ring-2 active:cursor-grabbing"
       >
         <GripVertical className="size-3.5" />

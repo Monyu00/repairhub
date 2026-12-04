@@ -1,6 +1,6 @@
 import type { TicketRecord } from "@/server/tickets/query";
 
-import { matchesKanbanSearch, parseKanbanViewParam } from "./kanban-view-state";
+import { matchesKanbanSearch, parseKanbanSortParam, parseKanbanViewParam } from "./kanban-view-state";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -23,6 +23,13 @@ test("parseKanbanViewParam defaults to board for anything else", () => {
   assert.equal(parseKanbanViewParam(undefined), "board");
   assert.equal(parseKanbanViewParam("kanban"), "board");
   assert.equal(parseKanbanViewParam("../evil"), "board");
+});
+
+test("parseKanbanSortParam only honors the created_at_asc toggle value", () => {
+  assert.equal(parseKanbanSortParam("created_at_asc").ascending, true);
+  assert.equal(parseKanbanSortParam("created_at_desc").ascending, false);
+  assert.equal(parseKanbanSortParam("updated_at_asc").ascending, false);
+  assert.equal(parseKanbanSortParam(undefined).ascending, false);
 });
 
 test("matchesKanbanSearch matches id, description, category, location and reporter", () => {

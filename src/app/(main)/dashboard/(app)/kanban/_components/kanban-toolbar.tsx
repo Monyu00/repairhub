@@ -92,7 +92,7 @@ export function KanbanToolbar({ view }: KanbanToolbarProps) {
             onClick={() => updateParams({ sort: toggleTicketSortParam(searchParams.get("sort") ?? undefined) })}
             className="text-muted-foreground hover:text-foreground h-9 gap-1.5 px-3 text-xs"
           >
-            <ArrowDownUp className="size-3.5" />
+            <ArrowDownUp data-icon="inline-start" />
             <span>時間 {sortAscending ? "舊→新" : "新→舊"}</span>
           </Button>
         )}

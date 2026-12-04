@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 
+import { ClipboardX } from "lucide-react";
+
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
 import type { TicketRecord } from "@/server/tickets/query";
@@ -16,7 +19,17 @@ interface KanbanTableViewProps {
 
 export function KanbanTableView({ tickets, canViewReporter }: KanbanTableViewProps) {
   if (tickets.length === 0) {
-    return <p className="text-muted-foreground py-12 text-center text-sm">找不到符合條件的維修案件</p>;
+    return (
+      <Empty className="bg-card/40 my-8 border border-dashed py-12">
+        <EmptyMedia variant="icon">
+          <ClipboardX className="text-muted-foreground size-6" />
+        </EmptyMedia>
+        <EmptyHeader>
+          <EmptyTitle>目前無維修案件</EmptyTitle>
+          <EmptyDescription>找不到符合條件的維修案件，請調整搜尋條件。</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
   }
 
   return (

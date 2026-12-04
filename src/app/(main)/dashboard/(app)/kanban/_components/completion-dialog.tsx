@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 import { PhotoUpload } from "@/components/photo-upload";
 import { Button } from "@/components/ui/button";
@@ -14,8 +14,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { useClosureForm } from "@/components/use-closure-form";
+import { useCompletionForm } from "@/hooks/use-completion-form";
 import type { TicketRecord } from "@/server/tickets/query";
 
 interface CompletionDialogProps {
@@ -25,7 +27,7 @@ interface CompletionDialogProps {
 }
 
 export function CompletionDialog({ ticket, onClose, onCompleted }: CompletionDialogProps) {
-  const { photos, updatePhotos, summary, setSummary, isSubmitting, errorMsg, handleSubmit, reset } = useClosureForm(
+  const { photos, updatePhotos, summary, setSummary, isSubmitting, errorMsg, handleSubmit, reset } = useCompletionForm(
     (ticketId) => {
       onCompleted(ticketId);
       onClose();
@@ -54,24 +56,26 @@ export function CompletionDialog({ ticket, onClose, onCompleted }: CompletionDia
           onSubmit={(e) => {
             if (ticket) void handleSubmit(ticket.id, e);
           }}
-          className="space-y-4"
+          className="flex flex-col gap-4"
         >
-          <PhotoUpload photos={photos} onChange={updatePhotos} maxPhotos={3} disabled={isSubmitting} />
+          <FieldGroup className="gap-4">
+            <Field>
+              <PhotoUpload photos={photos} onChange={updatePhotos} maxPhotos={3} disabled={isSubmitting} />
+            </Field>
 
-          <div className="space-y-1.5">
-            <label htmlFor="kanban-completion-summary" className="text-foreground text-xs font-semibold">
-              完工說明與備註 (選填)
-            </label>
-            <Textarea
-              id="kanban-completion-summary"
-              placeholder="說明維修方式、更換零件或建議事項..."
-              value={summary}
-              onChange={(e) => setSummary(e.target.value)}
-              rows={3}
-              className="resize-none text-xs sm:text-sm"
-              disabled={isSubmitting}
-            />
-          </div>
+            <Field>
+              <FieldLabel htmlFor="kanban-completion-summary">完工說明與備註 (選填)</FieldLabel>
+              <Textarea
+                id="kanban-completion-summary"
+                placeholder="說明維修方式、更換零件或建議事項..."
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+                rows={3}
+                className="resize-none text-xs sm:text-sm"
+                disabled={isSubmitting}
+              />
+            </Field>
+          </FieldGroup>
 
           {errorMsg && (
             <p role="alert" className="text-destructive text-xs font-semibold">
@@ -84,7 +88,7 @@ export function CompletionDialog({ ticket, onClose, onCompleted }: CompletionDia
               取消
             </Button>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
+              {isSubmitting ? <Spinner data-icon="inline-start" /> : <CheckCircle2 data-icon="inline-start" />}
               <span>{isSubmitting ? "送出中..." : "送出完工"}</span>
             </Button>
           </DialogFooter>

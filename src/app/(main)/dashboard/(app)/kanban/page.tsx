@@ -27,7 +27,6 @@ export default async function Page() {
   const { tickets } = await queryTickets(supabase, {
     status: ["in_progress", "completed"],
     assignedTo: session.userId,
-    pageSize: 100,
     sort: { field: "created_at", ascending: false },
     viewerContext: {
       role: session.role,

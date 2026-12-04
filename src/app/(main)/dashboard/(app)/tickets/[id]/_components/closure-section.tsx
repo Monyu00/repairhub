@@ -6,14 +6,14 @@ import { PhotoUpload } from "@/components/photo-upload";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
-import { useClosureForm } from "@/components/use-closure-form";
+import { useCompletionForm } from "@/hooks/use-completion-form";
 
 interface ClosureSectionProps {
   ticketId: string;
 }
 
 export function ClosureSection({ ticketId }: ClosureSectionProps) {
-  const { photos, updatePhotos, summary, setSummary, isSubmitting, errorMsg, handleSubmit } = useClosureForm();
+  const { photos, updatePhotos, summary, setSummary, isSubmitting, errorMsg, handleSubmit } = useCompletionForm();
 
   return (
     <Card className="border-success/30 bg-success/5 dark:bg-success/10 shadow-2xs">

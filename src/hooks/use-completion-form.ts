@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { submitClosure } from "@/app/(main)/dashboard/(app)/tickets/[id]/_actions/ticket-actions";
 
-export function useClosureForm(onSuccess?: (ticketId: string) => void) {
+export function useCompletionForm(onSuccess?: (ticketId: string) => void) {
   const [photos, setPhotos] = useState<string[]>([]);
   const [summary, setSummary] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -19,6 +19,7 @@ export function useClosureForm(onSuccess?: (ticketId: string) => void) {
 
   const handleSubmit = async (ticketId: string, e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMsg(null);
 
     if (photos.length === 0) {
       setErrorMsg("結案需上傳完工證明照片");
