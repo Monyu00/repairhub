@@ -411,11 +411,11 @@ export async function transitionTicket(
 
       const { data: techProfile, error: techError } = await supabase
         .from("profiles")
-        .select("id, user_role, display_name")
+        .select("id, user_role, display_name, is_active")
         .eq("id", options.technicianId)
         .maybeSingle();
 
-      if (techError || !techProfile || techProfile.user_role !== "technician") {
+      if (techError || !techProfile || techProfile.user_role !== "technician" || !techProfile.is_active) {
         return {
           success: false,
           error: "所選使用者非有效技師",

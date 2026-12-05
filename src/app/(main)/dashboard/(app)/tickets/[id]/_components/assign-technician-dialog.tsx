@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { Loader2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,20 +15,23 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { TicketCategory } from "@/server/tickets/query";
 
 import { assignTicket, fetchTechnicians } from "../_actions/ticket-actions";
 
 interface AssignTechnicianDialogProps {
   ticketId: string;
+  ticketCategory: TicketCategory;
 }
 
 interface Technician {
   id: string;
   displayName: string;
+  categories: TicketCategory[];
 }
 
-export function AssignTechnicianDialog({ ticketId }: AssignTechnicianDialogProps) {
+export function AssignTechnicianDialog({ ticketId, ticketCategory }: AssignTechnicianDialogProps) {
   const [open, setOpen] = useState(false);
   const [technicians, setTechnicians] = useState<Technician[]>([]);
   const [selectedTechId, setSelectedTechId] = useState<string>("");
@@ -89,6 +93,10 @@ export function AssignTechnicianDialog({ ticketId }: AssignTechnicianDialogProps
     }
   };
 
+  const selectedTechnician = technicians.find((tech) => tech.id === selectedTechId);
+  const selectedTechnicianMatches =
+    selectedTechnician?.categories.some((category) => category.id === ticketCategory.id) ?? false;
+
   const renderSelectContent = () => {
     if (isLoadingTechs) {
       return (
@@ -106,14 +114,34 @@ export function AssignTechnicianDialog({ ticketId }: AssignTechnicianDialogProps
     return (
       <Select value={selectedTechId} onValueChange={setSelectedTechId} disabled={isSubmitting}>
         <SelectTrigger className="w-full text-xs sm:text-sm" aria-label="選擇維修技師">
-          <SelectValue placeholder="請選擇技師..." />
+          <SelectValue placeholder="請選擇技師...">{selectedTechnician?.displayName}</SelectValue>
         </SelectTrigger>
         <SelectContent>
-          {technicians.map((tech) => (
-            <SelectItem key={tech.id} value={tech.id} className="text-xs sm:text-sm">
-              {tech.displayName}
-            </SelectItem>
-          ))}
+          <SelectGroup>
+            {technicians.map((tech) => {
+              const isMatch = tech.categories.some((category) => category.id === ticketCategory.id);
+
+              return (
+                <SelectItem key={tech.id} value={tech.id} textValue={tech.displayName} className="text-xs sm:text-sm">
+                  <div className="flex flex-col gap-1 py-0.5">
+                    <span className="font-medium">{tech.displayName}</span>
+                    <span className="flex flex-wrap items-center gap-1">
+                      {tech.categories.length === 0 ? (
+                        <Badge variant="secondary">未設定</Badge>
+                      ) : (
+                        tech.categories.map((category) => (
+                          <Badge key={category.id} variant={category.id === ticketCategory.id ? "default" : "outline"}>
+                            {category.name}
+                          </Badge>
+                        ))
+                      )}
+                      <Badge variant={isMatch ? "success" : "warning"}>{isMatch ? "符合此單據" : "未負責此類別"}</Badge>
+                    </span>
+                  </div>
+                </SelectItem>
+              );
+            })}
+          </SelectGroup>
         </SelectContent>
       </Select>
     );
@@ -135,11 +163,17 @@ export function AssignTechnicianDialog({ ticketId }: AssignTechnicianDialogProps
                 指派報修單據技師
               </DialogTitle>
               <DialogDescription>
-                請選擇欲負責此單據的維修技師。指派後單據狀態將自動變更為「維修中」。
+                本單據報修類別為「{ticketCategory.name}」。請選擇欲負責此單據的維修技師，指派後單據狀態將自動變更為
+                「維修中」。
               </DialogDescription>
             </DialogHeader>
 
-            <div className="py-4">{renderSelectContent()}</div>
+            <div className="flex flex-col gap-2 py-4">
+              {renderSelectContent()}
+              {selectedTechnician && !selectedTechnicianMatches && (
+                <p className="text-warning-text text-xs">所選技師未負責此類別，仍可指派。</p>
+              )}
+            </div>
 
             <DialogFooter className="gap-2 sm:gap-0">
               <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={isSubmitting}>

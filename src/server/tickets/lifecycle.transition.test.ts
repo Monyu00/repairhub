@@ -174,7 +174,12 @@ test("Admin lifecycle outcomes match shared capabilities for every actor and Tic
                           assigned_to: "technician-1",
                           reporter_email: "reporter@example.com",
                         }
-                      : { id: "technician-1", user_role: "technician", display_name: "技師" },
+                      : {
+                          id: "technician-1",
+                          user_role: "technician",
+                          display_name: "技師",
+                          is_active: true,
+                        },
                   error: null,
                 }),
               }),
@@ -204,6 +209,55 @@ test("Admin lifecycle outcomes match shared capabilities for every actor and Tic
       }
     }
   }
+});
+
+test("Admin assign rejects an inactive technician before mutation", async () => {
+  let mutationCalled = false;
+  const supabase = {
+    from: (table: string) => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: async () => ({
+            data:
+              table === "tickets"
+                ? {
+                    id: "ticket-1",
+                    status: "pending",
+                    assigned_to: null,
+                    reporter_email: "reporter@example.com",
+                  }
+                : {
+                    id: "technician-1",
+                    user_role: "technician",
+                    display_name: "已停用技師",
+                    is_active: false,
+                  },
+            error: null,
+          }),
+        }),
+      }),
+      update: () => {
+        mutationCalled = true;
+        return { eq: () => ({ eq: async () => ({ error: null }) }) };
+      },
+      insert: async () => ({ error: null }),
+    }),
+  } as unknown as SupabaseClient<Database>;
+
+  const result = await transitionTicket(supabase, {
+    ticketId: "ticket-1",
+    actor: { type: "admin", userId: "admin-1" },
+    transition: "assign",
+    technicianId: "technician-1",
+    skipRevalidation: true,
+  });
+
+  assert.deepEqual(result, {
+    success: false,
+    error: "所選使用者非有效技師",
+    code: "VALIDATION_FAILED",
+  });
+  assert.equal(mutationCalled, false);
 });
 
 test("Completion lifecycle preserves capability errors before photo validation", async () => {
