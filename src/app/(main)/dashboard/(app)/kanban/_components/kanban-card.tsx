@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 import Link from "next/link";
 
 import { Calendar, CheckCircle2, Hand, Mail, MapPin, MessageSquare, Phone, User } from "lucide-react";
@@ -7,7 +5,6 @@ import { Calendar, CheckCircle2, Hand, Mail, MapPin, MessageSquare, Phone, User 
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import type { TicketRecord } from "@/server/tickets/query";
@@ -137,26 +134,16 @@ export function KanbanClaimButton({
   ticket: TicketRecord;
   onClaim: (ticket: TicketRecord) => void | Promise<void>;
 }) {
-  const [isClaiming, setIsClaiming] = useState(false);
-
   return (
     <Button
       type="button"
       size="xs"
       variant="default"
       className="h-6 gap-1 px-2 text-xs"
-      disabled={isClaiming}
-      onClick={async () => {
-        setIsClaiming(true);
-        try {
-          await onClaim(ticket);
-        } finally {
-          setIsClaiming(false);
-        }
-      }}
+      onClick={() => onClaim(ticket)}
     >
-      {isClaiming ? <Spinner className="size-3" /> : <Hand className="size-3" />}
-      <span>{isClaiming ? "接單中..." : "接單"}</span>
+      <Hand className="size-3" />
+      <span>接單</span>
     </Button>
   );
 }

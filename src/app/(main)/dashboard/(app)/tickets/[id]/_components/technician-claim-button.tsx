@@ -4,42 +4,38 @@ import { useState } from "react";
 
 import { useRouter } from "next/navigation";
 
-import { Hand, Loader2 } from "lucide-react";
+import { Hand } from "lucide-react";
 import { toast } from "sonner";
 
+import { ClaimConfirmDialog } from "@/components/tickets/claim-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { TicketDetailActionCapability } from "@/server/tickets/capabilities";
+import type { TicketRecord } from "@/server/tickets/query";
 
 import { claimTicket } from "../_actions/ticket-actions";
 
 interface TechnicianClaimButtonProps {
-  ticketId: string;
+  ticket: TicketRecord;
   capability: TicketDetailActionCapability;
 }
 
-export function TechnicianClaimButton({ ticketId, capability }: TechnicianClaimButtonProps) {
+export function TechnicianClaimButton({ ticket, capability }: TechnicianClaimButtonProps) {
   const router = useRouter();
-  const [isClaiming, setIsClaiming] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
   const { enabled, disabledReason } = capability;
 
-  const handleClaim = async () => {
-    if (!enabled || isClaiming) return;
-
-    setIsClaiming(true);
+  const handleClaim = async (ticketId: string) => {
     try {
       const res = await claimTicket(ticketId);
       if (res.success) {
         toast.success("接單成功，案件已轉為維修中");
         router.refresh();
-      } else {
-        toast.error(res.error ?? "接單失敗或已被其他技師接單");
       }
+      return res;
     } catch (err) {
       console.error("Failed to claim ticket:", err);
-      toast.error("接單時發生網路錯誤，請稍後再試");
-    } finally {
-      setIsClaiming(false);
+      return { success: false, error: "接單時發生網路錯誤，請稍後再試" };
     }
   };
 
@@ -47,13 +43,13 @@ export function TechnicianClaimButton({ ticketId, capability }: TechnicianClaimB
     <Button
       size="sm"
       variant={enabled ? "default" : "secondary"}
-      disabled={!enabled || isClaiming}
-      onClick={handleClaim}
+      disabled={!enabled}
+      onClick={() => setIsConfirming(true)}
       className="gap-1.5 text-xs shadow-xs"
     >
-      {isClaiming ? <Loader2 className="size-3.5 animate-spin" /> : <Hand className="size-3.5" />}
+      <Hand className="size-3.5" />
       <span>
-        {enabled && (isClaiming ? "接單中..." : "立即接單")}
+        {enabled && "立即接單"}
         {!enabled && "已不可接單"}
       </span>
     </Button>
@@ -74,5 +70,14 @@ export function TechnicianClaimButton({ ticketId, capability }: TechnicianClaimB
     );
   }
 
-  return claimButton;
+  return (
+    <>
+      {claimButton}
+      <ClaimConfirmDialog
+        ticket={isConfirming ? ticket : null}
+        onConfirm={handleClaim}
+        onClose={() => setIsConfirming(false)}
+      />
+    </>
+  );
 }

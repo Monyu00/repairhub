@@ -62,9 +62,7 @@ export function TicketDetailView({ detail, userId, userRole, returnTo = "/dashbo
           {/* Header Actions */}
           <div className="flex items-center gap-2">
             {isAdmin && <AdminActions ticketId={ticket.id} capabilities={capabilities} />}
-            {userRole === "technician" && (
-              <TechnicianClaimButton ticketId={ticket.id} capability={capabilities.claim} />
-            )}
+            {userRole === "technician" && <TechnicianClaimButton ticket={ticket} capability={capabilities.claim} />}
           </div>
         </div>
       </div>
