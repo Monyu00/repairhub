@@ -21,6 +21,7 @@ import { toast } from "sonner";
 
 import { fetchTechnicianQueue } from "@/app/(main)/dashboard/(app)/tickets/_actions/queue-actions";
 import { claimTicket } from "@/app/(main)/dashboard/(app)/tickets/[id]/_actions/ticket-actions";
+import { ClaimConfirmDialog } from "@/components/tickets/claim-confirm-dialog";
 import { getTicketStatusPresentation } from "@/components/tickets/ticket-status";
 import { Spinner } from "@/components/ui/spinner";
 import { createClient } from "@/lib/supabase/client";
@@ -54,6 +55,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
   const [queueError, setQueueError] = useState(false);
   const [activeTicket, setActiveTicket] = useState<TicketRecord | null>(null);
   const [completionTicket, setCompletionTicket] = useState<TicketRecord | null>(null);
+  const [claimCandidate, setClaimCandidate] = useState<TicketRecord | null>(null);
   const [isMounted, setIsMounted] = useState(false);
 
   // dnd-kit generates element ids from a counter that diverges between SSR and client hydration.
@@ -193,24 +195,32 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status } : t)));
   }, []);
 
-  const handleClaim = useCallback(async (ticket: TicketRecord) => {
+  const confirmClaim = async (ticketId: string) => {
     try {
-      const res = await claimTicket(ticket.id);
+      const res = await claimTicket(ticketId);
 
       if (!res.success) {
-        toast.error(res.error ?? "此案件已在處理中或接單失敗");
-        return;
+        return res;
       }
 
-      toast.success("已成功接單");
-      setPendingTickets((prev) => prev.filter((t) => t.id !== ticket.id));
-      setTickets((prev) =>
-        prev.some((t) => t.id === ticket.id) ? prev : [{ ...ticket, status: "in_progress" }, ...prev],
-      );
+      const ticket = claimCandidate?.id === ticketId ? claimCandidate : null;
+      if (ticket) {
+        toast.success("已成功接單");
+        setPendingTickets((prev) => prev.filter((t) => t.id !== ticket.id));
+        setTickets((prev) =>
+          prev.some((t) => t.id === ticket.id) ? prev : [{ ...ticket, status: "in_progress" }, ...prev],
+        );
+      }
+
+      return res;
     } catch (err) {
       console.error("Failed to claim ticket:", err);
-      toast.error("無法執行搶單，請檢查網路連線");
+      return { success: false, error: "無法執行搶單，請檢查網路連線" };
     }
+  };
+
+  const openClaimDialog = useCallback((ticket: TicketRecord) => {
+    setClaimCandidate(ticket);
   }, []);
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -228,7 +238,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     if (!action) return;
 
     if (action === "claim") {
-      void handleClaim(ticket);
+      setClaimCandidate(ticket);
     } else {
       setCompletionTicket(ticket);
     }
@@ -253,7 +263,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
                 tickets={ticketsByColumn(column)}
                 canViewReporter={canViewReporter}
                 returnTo={returnTo}
-                actions={{ onClaim: handleClaim, onSendCompletion: setCompletionTicket }}
+                actions={{ onClaim: openClaimDialog, onSendCompletion: setCompletionTicket }}
                 isLoading={column === "pending" && isLoadingQueue}
                 emptyHint={column === "pending" ? pendingEmptyHint : COLUMN_EMPTY_HINTS[column]}
               />
@@ -281,7 +291,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
         tickets={sortedTickets}
         canViewReporter={canViewReporter}
         returnTo={returnTo}
-        onClaim={handleClaim}
+        onClaim={openClaimDialog}
         onSendCompletion={setCompletionTicket}
       />
     );
@@ -303,6 +313,13 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
         ticket={completionTicket}
         onClose={() => setCompletionTicket(null)}
         onCompleted={(ticketId) => updateTicketStatus(ticketId, "completed")}
+      />
+
+      <ClaimConfirmDialog
+        key={claimCandidate?.id ?? "none"}
+        ticket={claimCandidate}
+        onConfirm={confirmClaim}
+        onClose={() => setClaimCandidate(null)}
       />
     </div>
   );
