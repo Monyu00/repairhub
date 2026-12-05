@@ -35,6 +35,28 @@ export interface TechnicianQueueResult extends QueryTicketsResult {
   subscribedCategoryIds: string[];
 }
 
+export interface TechnicianCategory {
+  id: string;
+  name: string;
+}
+
+export interface AssignableTechnician {
+  id: string;
+  displayName: string;
+  categories: TechnicianCategory[];
+}
+
+export type AssignableTechniciansResult =
+  | {
+      success: true;
+      technicians: AssignableTechnician[];
+    }
+  | {
+      success: false;
+      error: string;
+      technicians: AssignableTechnician[];
+    };
+
 export interface RepairRecordsOptions {
   search?: string;
   technicianId?: string;
@@ -105,6 +127,40 @@ export async function getTechnicianQueueTickets(
   });
 
   return { ...result, subscribedCategoryIds };
+}
+
+export async function getAssignableTechnicians(adapter: TicketReadAdapter): Promise<AssignableTechniciansResult> {
+  const [profilesRes, categoriesRes] = await Promise.all([
+    adapter
+      .from("profiles")
+      .select("id, display_name")
+      .eq("user_role", "technician")
+      .eq("is_active", true)
+      .order("display_name", { ascending: true, nullsFirst: false }),
+    adapter.from("technician_categories").select("technician_id, category:categories(id, name)"),
+  ]);
+
+  if (profilesRes.error || categoriesRes.error) {
+    if (profilesRes.error) console.error("getAssignableTechnicians profile error:", profilesRes.error);
+    if (categoriesRes.error) console.error("getAssignableTechnicians category error:", categoriesRes.error);
+    return { success: false, error: "無法取得技師列表", technicians: [] };
+  }
+
+  const categoriesByTechnician = new Map<string, TechnicianCategory[]>();
+  for (const row of categoriesRes.data ?? []) {
+    if (!row.category) continue;
+    const categories = categoriesByTechnician.get(row.technician_id) ?? [];
+    categories.push(row.category);
+    categoriesByTechnician.set(row.technician_id, categories);
+  }
+
+  const technicians = (profilesRes.data ?? []).map((technician) => ({
+    id: technician.id,
+    displayName: technician.display_name || `技師 (${technician.id.slice(0, 8)})`,
+    categories: categoriesByTechnician.get(technician.id) ?? [],
+  }));
+
+  return { success: true, technicians };
 }
 
 export async function getRepairRecords(

@@ -1,4 +1,5 @@
 import {
+  getAssignableTechnicians,
   getMyTickets,
   getPublicTickets,
   getRepairRecords,
@@ -161,6 +162,49 @@ function createTechnicianQueueAdapter({
   });
   const adapter = {
     from: (table: string) => (table === "technician_categories" ? categoryBuilder : ticketBuilder),
+  };
+
+  return { adapter: adapter as unknown as TicketReadAdapter, operations };
+}
+
+function createAssignableTechniciansAdapter({
+  profiles = [],
+  categories = [],
+  profileError = null,
+  categoryError = null,
+}: {
+  profiles?: Array<Record<string, unknown>>;
+  categories?: Array<Record<string, unknown>>;
+  profileError?: Record<string, unknown> | null;
+  categoryError?: Record<string, unknown> | null;
+} = {}) {
+  const operations: CapturedOperation[] = [];
+  const createBuilder = (result: { data: unknown[]; error: Record<string, unknown> | null }) => {
+    const builder = {
+      select: (...args: unknown[]) => {
+        operations.push({ method: "select", args });
+        return builder;
+      },
+      eq: (...args: unknown[]) => {
+        operations.push({ method: "eq", args });
+        return builder;
+      },
+      order: (...args: unknown[]) => {
+        operations.push({ method: "order", args });
+        return builder;
+      },
+      // biome-ignore lint/suspicious/noThenProperty: Supabase query builders are thenable.
+      then: (resolve: (value: unknown) => unknown, reject: (reason?: unknown) => unknown) =>
+        Promise.resolve(result).then(resolve, reject),
+    };
+    return builder;
+  };
+
+  const adapter = {
+    from: (table: string) =>
+      table === "profiles"
+        ? createBuilder({ data: profiles, error: profileError })
+        : createBuilder({ data: categories, error: categoryError }),
   };
 
   return { adapter: adapter as unknown as TicketReadAdapter, operations };
@@ -331,6 +375,76 @@ test("getTechnicianQueueTickets applies pending status, subscribed categories, d
   assert.deepEqual(result.subscribedCategoryIds, categoryIds);
   assert.equal(result.totalCount, 1);
   assert.equal(result.tickets[0]?.reporterEmail, "reporter@example.com");
+});
+
+test("getAssignableTechnicians returns active technicians with their responsible categories", async () => {
+  const technicianId = "00000000-0000-4000-8000-000000000001";
+  const { adapter, operations } = createAssignableTechniciansAdapter({
+    profiles: [
+      { id: technicianId, display_name: "技師 A" },
+      { id: "00000000-0000-4000-8000-000000000002", display_name: null },
+    ],
+    categories: [
+      {
+        technician_id: technicianId,
+        category: { id: "category-1", name: "水電" },
+      },
+      {
+        technician_id: technicianId,
+        category: { id: "category-2", name: "冷氣" },
+      },
+      { technician_id: "00000000-0000-4000-8000-000000000002", category: null },
+    ],
+  });
+
+  const result = await getAssignableTechnicians(adapter);
+
+  assert.deepEqual(
+    operations.filter(({ method }) => method === "eq").map(({ args }) => args),
+    [
+      ["user_role", "technician"],
+      ["is_active", true],
+    ],
+  );
+  assert.deepEqual(result, {
+    success: true,
+    technicians: [
+      {
+        id: technicianId,
+        displayName: "技師 A",
+        categories: [
+          { id: "category-1", name: "水電" },
+          { id: "category-2", name: "冷氣" },
+        ],
+      },
+      {
+        id: "00000000-0000-4000-8000-000000000002",
+        displayName: "技師 (00000000)",
+        categories: [],
+      },
+    ],
+  });
+});
+
+test("getAssignableTechnicians fails closed when either read fails", async () => {
+  const categoryFailure = createAssignableTechniciansAdapter({
+    profiles: [{ id: "technician-1", display_name: "技師" }],
+    categoryError: { message: "category read failed" },
+  });
+  const profileFailure = createAssignableTechniciansAdapter({
+    profileError: { message: "profile read failed" },
+  });
+
+  assert.deepEqual(await getAssignableTechnicians(categoryFailure.adapter), {
+    success: false,
+    error: "無法取得技師列表",
+    technicians: [],
+  });
+  assert.deepEqual(await getAssignableTechnicians(profileFailure.adapter), {
+    success: false,
+    error: "無法取得技師列表",
+    technicians: [],
+  });
 });
 
 test("getTechnicianQueueTickets fails closed when category subscription cannot be read", async () => {

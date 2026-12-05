@@ -26,16 +26,18 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import type { TicketDetailCapabilities } from "@/server/tickets/capabilities";
+import type { TicketCategory } from "@/server/tickets/query";
 
 import { cancelTicket, returnToPending } from "../_actions/ticket-actions";
 import { AssignTechnicianDialog } from "./assign-technician-dialog";
 
 interface AdminActionsProps {
   ticketId: string;
+  ticketCategory: TicketCategory;
   capabilities: TicketDetailCapabilities;
 }
 
-export function AdminActions({ ticketId, capabilities }: AdminActionsProps) {
+export function AdminActions({ ticketId, ticketCategory, capabilities }: AdminActionsProps) {
   // Cancel dialog state
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
@@ -98,7 +100,7 @@ export function AdminActions({ ticketId, capabilities }: AdminActionsProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 pt-2">
       {/* Assign technician button */}
-      {canAssign && <AssignTechnicianDialog ticketId={ticketId} />}
+      {canAssign && <AssignTechnicianDialog ticketId={ticketId} ticketCategory={ticketCategory} />}
 
       {/* Return to pending button */}
       {canReturnToPending && (

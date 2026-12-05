@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin, requireAuth, safeAction } from "@/server/auth";
 import { actorFromAuthUser, transitionTicket } from "@/server/tickets/lifecycle";
 import { addProgressNote as addTicketProgressNote } from "@/server/tickets/progress-note";
+import { type AssignableTechnician, getAssignableTechnicians } from "@/server/tickets/read";
 
 /**
  * Adds a progress note to the ticket without changing its status.
@@ -36,27 +37,12 @@ export async function addProgressNote(
 export async function fetchTechnicians(): Promise<{
   success: boolean;
   error?: string;
-  technicians: Array<{ id: string; displayName: string }>;
+  technicians: AssignableTechnician[];
 }> {
   const result = await safeAction(async () => {
     const { supabase } = await requireAdmin();
 
-    const { data: technicians, error: techError } = await supabase
-      .from("profiles")
-      .select("id, display_name")
-      .eq("user_role", "technician");
-
-    if (techError) {
-      console.error("Failed to fetch technicians:", techError);
-      return { success: false, error: "無法取得技師列表", technicians: [] };
-    }
-
-    const formattedTechs = (technicians || []).map((t) => ({
-      id: t.id,
-      displayName: t.display_name || `技師 (${t.id.slice(0, 8)})`,
-    }));
-
-    return { success: true, technicians: formattedTechs };
+    return getAssignableTechnicians(supabase);
   });
 
   if (!result.success) {

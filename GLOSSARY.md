@@ -74,6 +74,10 @@ _Avoid_: Repair history, latest repair, warranty status
 A classification for repair requests (e.g., plumbing, electrical, HVAC). Stored in the database and manageable by admins. Technicians subscribe to categories they handle.
 _Avoid_: Type, kind, tag
 
+**Technician Category** (負責報修類別):
+A Category that a Technician declares as part of their repair focus. Admins can see it when assigning, but may still assign outside it.
+_Avoid_: Subscription, authorization, permission
+
 **Category Deactivation**:
 An admin disabling a Category from new repair reports while preserving its Ticket history. Reversible.
 _Avoid_: Delete
