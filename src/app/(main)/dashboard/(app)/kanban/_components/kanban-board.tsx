@@ -219,7 +219,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     }
   };
 
-  const handleClaim = useCallback((ticket: TicketRecord) => {
+  const openClaimDialog = useCallback((ticket: TicketRecord) => {
     setClaimCandidate(ticket);
   }, []);
 
@@ -263,7 +263,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
                 tickets={ticketsByColumn(column)}
                 canViewReporter={canViewReporter}
                 returnTo={returnTo}
-                actions={{ onClaim: handleClaim, onSendCompletion: setCompletionTicket }}
+                actions={{ onClaim: openClaimDialog, onSendCompletion: setCompletionTicket }}
                 isLoading={column === "pending" && isLoadingQueue}
                 emptyHint={column === "pending" ? pendingEmptyHint : COLUMN_EMPTY_HINTS[column]}
               />
@@ -291,7 +291,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
         tickets={sortedTickets}
         canViewReporter={canViewReporter}
         returnTo={returnTo}
-        onClaim={handleClaim}
+        onClaim={openClaimDialog}
         onSendCompletion={setCompletionTicket}
       />
     );
@@ -315,7 +315,12 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
         onCompleted={(ticketId) => updateTicketStatus(ticketId, "completed")}
       />
 
-      <ClaimConfirmDialog ticket={claimCandidate} onConfirm={confirmClaim} onClose={() => setClaimCandidate(null)} />
+      <ClaimConfirmDialog
+        key={claimCandidate?.id ?? "none"}
+        ticket={claimCandidate}
+        onConfirm={confirmClaim}
+        onClose={() => setClaimCandidate(null)}
+      />
     </div>
   );
 }

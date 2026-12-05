@@ -74,6 +74,7 @@ export function TechnicianClaimButton({ ticket, capability }: TechnicianClaimBut
     <>
       {claimButton}
       <ClaimConfirmDialog
+        key={isConfirming ? ticket.id : "none"}
         ticket={isConfirming ? ticket : null}
         onConfirm={handleClaim}
         onClose={() => setIsConfirming(false)}
