@@ -1,4 +1,3 @@
-```mermaid
 stateDiagram-v2
   [*] --> pending : 開單
   pending --> in_progress : 接單 / 指派
@@ -12,9 +11,13 @@ stateDiagram-v2
   closed --> [*]
   cancelled --> [*]
 
-  note right of completed : 完工後逾期 7 天未回覆，<br/>由 pg_cron 每日 03:00 UTC 自動結單
-  note right of in_progress : Pending 3 天 / In Progress 7 天<br/>派生 Overdue，不是狀態
-```
+  note right of completed
+    完工後逾期 7 天未回覆，由 pg_cron 每日 03:00 UTC 自動結單
+  end note
 
-對照實作：`src/server/tickets/lifecycle.ts` 的七種 transition
-（claim / assign / submit_closure / confirm_fix / reopen / return_to_pending / cancel）。
+  note right of in_progress
+    Pending 3 天，In Progress 7 天；派生 Overdue，不是狀態
+  end note
+
+%% 對照實作：src/server/tickets/lifecycle.ts 的七種 transition
+%% （claim / assign / submit_closure / confirm_fix / reopen / return_to_pending / cancel）。

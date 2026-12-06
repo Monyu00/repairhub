@@ -1,4 +1,3 @@
-```mermaid
 sequenceDiagram
   participant T as DB 觸發器 / 排程
   participant L as 通知佇列
@@ -25,8 +24,8 @@ sequenceDiagram
   else retry ≤ 5
     F->>L: last_error + next_attempt_at
   end
-```
 
-說明：`ticket_overdue` 與 `ticket_sla_extended` 也從同一條 queue 進入；`enqueue_notification_delivery` 以 `ON CONFLICT DO NOTHING` 去重，
-`claim_notification_delivery` 每次遞增 `attempt_count`；`process_due_notification_deliveries`
-由 pg_cron 每五分鐘接手 pending、已到期 failed 與逾時卡住的 sending delivery。
+%% ticket_overdue 與 ticket_sla_extended 也從同一條 queue 進入；
+%% enqueue_notification_delivery 以 ON CONFLICT DO NOTHING 去重，
+%% claim_notification_delivery 每次遞增 attempt_count；process_due_notification_deliveries
+%% 由 pg_cron 每五分鐘接手 pending、已到期 failed 與逾時卡住的 sending delivery。

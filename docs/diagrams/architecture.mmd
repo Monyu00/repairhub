@@ -1,4 +1,3 @@
-```mermaid
 flowchart LR
   user(["校園使用者<br/>reporter · technician · admin"])
 
@@ -22,7 +21,6 @@ flowchart LR
   app -->|RPC| db
   db -. pg_net .-> fn
   fn -->|HTTPS| services
-```
 
-說明：新工單或狀態變更由 Postgres trigger 寫入 `notification_log`，`pg_net` 以帶密鑰的 POST
-喚醒 Edge Function；派送失敗只記錄 `last_error` 與重試時間，不中斷工單寫入。
+%% 新工單或狀態變更由 Postgres trigger 寫入 notification_log，pg_net 以帶密鑰的 POST
+%% 喚醒 Edge Function；派送失敗只記錄 last_error 與重試時間，不中斷工單寫入。
