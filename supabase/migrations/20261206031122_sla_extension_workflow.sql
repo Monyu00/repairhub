@@ -102,9 +102,9 @@ BEGIN
     p_ticket_id,
     v_actor,
     CASE
-      WHEN p_clear THEN pg_catalog.format('SLA 延長已清除（處理者：%s）', COALESCE(v_handler, v_actor::text))
+      WHEN p_clear THEN pg_catalog.format('維修期限延長已清除（處理者：%s）', COALESCE(v_handler, v_actor::text))
       ELSE pg_catalog.format(
-        'SLA 延長（處理者：%s）：新期限 %s；原因：%s',
+        '維修期限延長（處理者：%s）：新期限 %s；原因：%s',
         COALESCE(v_handler, v_actor::text),
         v_deadline_label,
         v_reason

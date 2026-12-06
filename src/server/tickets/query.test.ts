@@ -83,7 +83,7 @@ test("normalizeTicketRow exposes status timing and SLA Extension only to privile
     slaExtension: {
       deadline: "2026-12-09",
       reason: "等待零件",
-      handler: "00000000-0000-4000-8000-000000000003",
+      handlerName: "00000000-0000-4000-8000-000000000003",
       updatedAt: "2026-12-03T00:00:00.000Z",
     },
   });

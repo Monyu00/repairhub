@@ -31,7 +31,7 @@ export interface TicketTechnician {
 export interface TicketSlaExtension {
   deadline: string;
   reason: string;
-  handler: string;
+  handlerName: string;
   updatedAt: string;
 }
 
@@ -196,7 +196,7 @@ export function normalizeTicketRow(raw: unknown, viewer: ViewerContext): TicketR
   const state = (stateRaw ?? {}) as RawRecord;
   const deadline = (state.sla_extension_deadline as string | null) ?? null;
   const reason = (state.sla_extension_reason as string | null) ?? null;
-  const handler = (state.sla_extension_handler as string | null) ?? null;
+  const handlerName = (state.sla_extension_handler as string | null) ?? null;
   const slaUpdatedAt = (state.sla_extension_updated_at as string | null) ?? null;
 
   return {
@@ -225,8 +225,8 @@ export function normalizeTicketRow(raw: unknown, viewer: ViewerContext): TicketR
     updatedAt: String(t.updated_at ?? ""),
     statusEnteredAt: isPrivileged ? String(state.status_entered_at ?? "") || null : null,
     slaExtension:
-      isPrivileged && deadline && reason && handler && slaUpdatedAt
-        ? { deadline, reason, handler, updatedAt: slaUpdatedAt }
+      isPrivileged && deadline && reason && handlerName && slaUpdatedAt
+        ? { deadline, reason, handlerName, updatedAt: slaUpdatedAt }
         : null,
   };
 }

@@ -30,6 +30,7 @@ export function TicketDetailView({ detail, userId, userRole, returnTo = "/dashbo
   const { ticket, photos, notes } = detail;
   const isAdmin = userRole === "admin";
   const canViewReporter = isAdmin || userRole === "technician";
+  const canViewSla = isAdmin || userRole === "technician";
   const capabilities = getTicketDetailCapabilities(detail, { role: userRole, userId });
   const canAddNote = capabilities.progressNote.enabled;
   const canSubmitClosure = capabilities.closure.enabled;
@@ -78,7 +79,7 @@ export function TicketDetailView({ detail, userId, userRole, returnTo = "/dashbo
           {/* Main Info */}
           <TicketInfoSection ticket={ticket} canViewReporter={canViewReporter} photos={photos} />
 
-          {canViewReporter && <SlaExtensionSection ticket={ticket} userId={userId} userRole={userRole} />}
+          {canViewSla && <SlaExtensionSection ticket={ticket} userId={userId} userRole={userRole} />}
 
           {/* Technician Closure Workflow (When in_progress and assigned) */}
           {canSubmitClosure && <ClosureSection ticketId={ticket.id} />}

@@ -243,7 +243,7 @@ BEGIN
   FROM public.ticket_notes
   WHERE ticket_id = extension_ticket_id
     AND type = 'status_change'
-    AND content LIKE 'SLA 延長（處理者：管理者 A）：%';
+    AND content LIKE '維修期限延長（處理者：管理者 A）：%';
 
   IF visible_count <> 1 OR note_count <> 2 THEN
     RAISE EXCEPTION 'Expected latest-wins extension data and two audit notes, found % / %.', visible_count, note_count;
@@ -335,7 +335,7 @@ BEGIN
   FROM public.ticket_notes
   WHERE ticket_id = extension_ticket_id
     AND type = 'status_change'
-    AND content = 'SLA 延長已清除（處理者：管理者 A）';
+    AND content = '維修期限延長已清除（處理者：管理者 A）';
 
   IF visible_count <> 1 OR note_count <> 1 THEN
     RAISE EXCEPTION 'Expected Admin-only clearing and its audit note, found % / %.', visible_count, note_count;

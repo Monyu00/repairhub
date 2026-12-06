@@ -18,7 +18,7 @@ const STATUS_LABELS: Record<TicketNotificationEvent, string> = {
   closed: "已結案",
   cancelled: "已取消",
   ticket_overdue: "逾期報修",
-  ticket_sla_extended: "技師延長",
+  ticket_sla_extended: "維修期限延長",
 };
 
 export interface ClaimedSocialDelivery extends ClaimedDelivery {
@@ -63,11 +63,15 @@ function renderDiscordMessage(
   ticket: TicketSocialDisplayData,
   trackingUrl: string,
 ): string {
-  const overdueDays = eventType === "ticket_overdue" ? getOverdueDays(ticket.updatedAt) : null;
+  const overdueDays = eventType === "ticket_overdue"
+    ? getOverdueDays(ticket.updatedAt, new Date(), !!ticket.slaExtension)
+    : null;
 
   return [
     `報修單編號：#${ticket.ticketId.slice(0, 8)}`,
-    `狀態：${eventType === "ticket_overdue" ? ticket.statusLabel ?? STATUS_LABELS[eventType] : STATUS_LABELS[eventType]}`,
+    `狀態：${
+      eventType === "ticket_overdue" ? ticket.statusLabel ?? STATUS_LABELS[eventType] : STATUS_LABELS[eventType]
+    }`,
     `類別：${ticket.categoryName}`,
     `地點：${ticket.location}`,
     ...(overdueDays ? [`逾期天數：${overdueDays} 天`] : []),

@@ -13,6 +13,7 @@ const EVENT_TYPES = [
   "closed",
   "cancelled",
   "ticket_overdue",
+  "ticket_sla_extended",
 ] as const;
 
 export type NotificationEventType = (typeof EVENT_TYPES)[number];

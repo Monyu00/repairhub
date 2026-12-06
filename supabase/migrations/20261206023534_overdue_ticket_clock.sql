@@ -97,4 +97,5 @@ INSERT INTO public.ticket_overdue_state (ticket_id, status_entered_at)
 SELECT id, updated_at
 FROM public.tickets
 WHERE status IN ('pending'::public.ticket_status, 'in_progress'::public.ticket_status)
-ON CONFLICT (ticket_id) DO NOTHING;
+ON CONFLICT (ticket_id) DO UPDATE
+  SET status_entered_at = EXCLUDED.status_entered_at;

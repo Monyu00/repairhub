@@ -58,7 +58,7 @@ test("SLA Extension capability is Admin or assigned Technician only", () => {
 
 test("setSlaExtension validates reason and future Asia/Taipei date before RPC", async () => {
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
-  const actor: SlaExtensionActor = { type: "admin", userId: "admin-1", displayName: "管理者" };
+  const actor: SlaExtensionActor = { type: "admin", userId: "admin-1" };
 
   const missingReason = await updateSlaExtension(createRpcSupabase(rpcCalls), {
     ticketId: "ticket-1",
@@ -86,7 +86,7 @@ test("setSlaExtension enforces assigned-Technician permission before RPC", async
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const result = await updateSlaExtension(createRpcSupabase(rpcCalls), {
     ticketId: "ticket-1",
-    actor: { type: "technician", userId: "technician-2", displayName: "其他技師" },
+    actor: { type: "technician", userId: "technician-2" },
     operation: "set",
     deadline: "2026-12-20",
     reason: "等待零件",
@@ -98,12 +98,22 @@ test("setSlaExtension enforces assigned-Technician permission before RPC", async
 
 test("setSlaExtension sends date, reason, and latest-wins contract to the atomic RPC", async () => {
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
-  const result = await updateSlaExtension(createRpcSupabase(rpcCalls), {
+  const supabase = createRpcSupabase(rpcCalls);
+
+  await updateSlaExtension(supabase, {
     ticketId: "ticket-1",
-    actor: { type: "admin", userId: "admin-1", displayName: "管理者" },
+    actor: { type: "admin", userId: "admin-1" },
     operation: "set",
     deadline: " 2026-12-20 ",
     reason: "  等待零件  ",
+  });
+
+  const result = await updateSlaExtension(supabase, {
+    ticketId: "ticket-1",
+    actor: { type: "admin", userId: "admin-1" },
+    operation: "set",
+    deadline: " 2026-12-25 ",
+    reason: "  廠商支援  ",
   });
 
   assert.deepEqual(result, { success: true });
@@ -117,6 +127,15 @@ test("setSlaExtension sends date, reason, and latest-wins contract to the atomic
         p_ticket_id: "ticket-1",
       },
     },
+    {
+      name: "set_ticket_sla_extension",
+      args: {
+        p_clear: false,
+        p_deadline: "2026-12-25",
+        p_reason: "廠商支援",
+        p_ticket_id: "ticket-1",
+      },
+    },
   ]);
 });
 
@@ -124,7 +143,7 @@ test("clearSlaExtension is Admin only and calls the atomic RPC", async () => {
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const denied = await updateSlaExtension(createRpcSupabase(rpcCalls), {
     ticketId: "ticket-1",
-    actor: { type: "technician", userId: "technician-1", displayName: "技師" },
+    actor: { type: "technician", userId: "technician-1" },
     operation: "clear",
   });
 
@@ -132,7 +151,7 @@ test("clearSlaExtension is Admin only and calls the atomic RPC", async () => {
 
   const result = await updateSlaExtension(createRpcSupabase(rpcCalls), {
     ticketId: "ticket-1",
-    actor: { type: "admin", userId: "admin-1", displayName: "管理者" },
+    actor: { type: "admin", userId: "admin-1" },
     operation: "clear",
   });
 
@@ -153,7 +172,7 @@ test("clearSlaExtension is Admin only and calls the atomic RPC", async () => {
 test("setSlaExtension maps RPC database errors", async () => {
   const result = await updateSlaExtension(createRpcSupabase([], { message: "RPC failed" }), {
     ticketId: "ticket-1",
-    actor: { type: "admin", userId: "admin-1", displayName: "管理者" },
+    actor: { type: "admin", userId: "admin-1" },
     operation: "set",
     deadline: "2026-12-20",
     reason: "等待零件",

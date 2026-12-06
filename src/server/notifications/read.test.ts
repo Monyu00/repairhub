@@ -111,6 +111,7 @@ test("getNotifications maps every supported event type and exact unread count", 
     "closed",
     "cancelled",
     "ticket_overdue",
+    "ticket_sla_extended",
   ];
 
   for (const eventType of eventTypes) {

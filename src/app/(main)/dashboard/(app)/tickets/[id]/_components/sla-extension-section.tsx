@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { formatTicketDate, getApplicationDateKey } from "@/lib/formatters";
@@ -24,11 +25,13 @@ interface SlaExtensionSectionProps {
 
 export function SlaExtensionSection({ ticket, userId, userRole }: SlaExtensionSectionProps) {
   const extension = ticket.slaExtension;
+  const isPrivileged = userRole !== null;
   const canManage = getSlaExtensionCapability(ticket, { role: userRole, userId }, "set").enabled;
   const canClear = getSlaExtensionCapability(ticket, { role: userRole, userId }, "clear").enabled;
   const [open, setOpen] = useState(false);
   const [deadline, setDeadline] = useState("");
   const [reason, setReason] = useState("");
+  const [wasSubmitted, setWasSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,6 +45,10 @@ export function SlaExtensionSection({ ticket, userId, userRole }: SlaExtensionSe
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (isSubmitting) return;
+    if (!deadline || !reason.trim()) {
+      setWasSubmitted(true);
+      return;
+    }
 
     setIsSubmitting(true);
     setError(null);
@@ -81,6 +88,8 @@ export function SlaExtensionSection({ ticket, userId, userRole }: SlaExtensionSe
     }
   };
 
+  if (!isPrivileged) return null;
+
   return (
     <Card className="shadow-2xs">
       <CardHeader className="border-border/50 border-b pb-3">
@@ -91,13 +100,13 @@ export function SlaExtensionSection({ ticket, userId, userRole }: SlaExtensionSe
           </span>
           {canManage && (
             <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={openForm}>
-              <Pencil className="size-3.5" />
+              <Pencil data-icon="inline-start" />
               {extension ? "更新" : "設定"}
             </Button>
           )}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3 pt-4">
+      <CardContent className="flex flex-col gap-3 pt-4">
         {extension ? (
           <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
             <div>
@@ -106,7 +115,7 @@ export function SlaExtensionSection({ ticket, userId, userRole }: SlaExtensionSe
             </div>
             <div>
               <dt className="text-muted-foreground font-medium">處理者</dt>
-              <dd className="text-foreground mt-1">{extension.handler}</dd>
+              <dd className="text-foreground mt-1">{extension.handlerName}</dd>
             </div>
             <div>
               <dt className="text-muted-foreground font-medium">更新時間</dt>
@@ -130,43 +139,53 @@ export function SlaExtensionSection({ ticket, userId, userRole }: SlaExtensionSe
             onClick={() => void handleClear()}
             disabled={isSubmitting}
           >
-            {isSubmitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
+            {isSubmitting ? <Loader2 data-icon="inline-start" className="animate-spin" /> : null}
             清除延長
           </Button>
         )}
 
         {open && canManage && (
-          <form onSubmit={handleSubmit} className="border-border/40 space-y-3 border-t pt-3">
-            <div className="space-y-1.5">
-              <label htmlFor="sla-extension-deadline" className="text-foreground text-xs font-semibold">
-                新期限（Asia/Taipei 23:59）
-              </label>
-              <Input
-                id="sla-extension-deadline"
-                type="date"
-                value={deadline}
-                min={getApplicationDateKey(new Date(Date.now() + 86_400_000))}
-                onChange={(event) => setDeadline(event.target.value)}
-                disabled={isSubmitting}
-                required
-              />
-            </div>
-            <div className="space-y-1.5">
-              <label htmlFor="sla-extension-reason" className="text-foreground text-xs font-semibold">
-                延長原因
-              </label>
-              <Textarea
-                id="sla-extension-reason"
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                rows={3}
-                className="resize-none text-xs sm:text-sm"
-                disabled={isSubmitting}
-                required
-              />
-            </div>
+          <form onSubmit={handleSubmit} className="border-border/40 border-t pt-3">
+            <FieldGroup className="gap-3">
+              <Field className="gap-1.5" data-invalid={wasSubmitted && !deadline}>
+                <FieldLabel htmlFor="sla-extension-deadline" className="text-xs font-semibold">
+                  新期限（Asia/Taipei 23:59）
+                </FieldLabel>
+                <Input
+                  id="sla-extension-deadline"
+                  type="date"
+                  value={deadline}
+                  min={getApplicationDateKey(new Date(Date.now() + 86_400_000))}
+                  onChange={(event) => setDeadline(event.target.value)}
+                  disabled={isSubmitting}
+                  required
+                  aria-invalid={wasSubmitted && !deadline}
+                  aria-describedby={wasSubmitted && !deadline ? "sla-extension-deadline-error" : undefined}
+                />
+                {wasSubmitted && !deadline && <FieldError id="sla-extension-deadline-error">請選擇未來日期</FieldError>}
+              </Field>
+              <Field className="gap-1.5" data-invalid={wasSubmitted && !reason.trim()}>
+                <FieldLabel htmlFor="sla-extension-reason" className="text-xs font-semibold">
+                  延長原因
+                </FieldLabel>
+                <Textarea
+                  id="sla-extension-reason"
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  rows={3}
+                  className="resize-none text-xs sm:text-sm"
+                  disabled={isSubmitting}
+                  required
+                  aria-invalid={wasSubmitted && !reason.trim()}
+                  aria-describedby={wasSubmitted && !reason.trim() ? "sla-extension-reason-error" : undefined}
+                />
+                {wasSubmitted && !reason.trim() && (
+                  <FieldError id="sla-extension-reason-error">請輸入延長原因</FieldError>
+                )}
+              </Field>
+            </FieldGroup>
             {error && (
-              <p role="alert" className="text-destructive text-xs font-semibold">
+              <p role="alert" className="text-destructive mt-3 text-xs font-semibold">
                 {error}
               </p>
             )}
@@ -174,8 +193,8 @@ export function SlaExtensionSection({ ticket, userId, userRole }: SlaExtensionSe
               <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)} disabled={isSubmitting}>
                 取消
               </Button>
-              <Button type="submit" size="sm" disabled={isSubmitting || !deadline || !reason.trim()}>
-                {isSubmitting ? <Loader2 className="size-3.5 animate-spin" /> : null}
+              <Button type="submit" size="sm" disabled={isSubmitting}>
+                {isSubmitting ? <Loader2 data-icon="inline-start" className="animate-spin" /> : null}
                 儲存
               </Button>
             </div>

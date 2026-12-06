@@ -70,7 +70,7 @@ function toTicketOverdueState(raw: unknown): {
         ? {
             deadline: String(deadline),
             reason: String(reason),
-            handler: String(handler),
+            handlerName: String(handler),
             updatedAt: String(updatedAt),
           }
         : null,

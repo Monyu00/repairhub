@@ -152,7 +152,9 @@ export function renderTicketEmail(
 ): { subject: string; html: string; text: string } {
   const shortId = data.ticketId.slice(0, 8);
   const updatedAt = formatUpdatedAt(data.updatedAt);
-  const overdueDays = eventType === "ticket_overdue" ? getOverdueDays(data.updatedAt) : null;
+  const overdueDays = eventType === "ticket_overdue"
+    ? getOverdueDays(data.updatedAt, new Date(), !!data.slaExtension)
+    : null;
   const copy = TICKET_EMAIL_COPY[eventType];
   const subject = copy.subject(shortId, data.categoryName);
   const categoryName = escapeHtml(data.categoryName);

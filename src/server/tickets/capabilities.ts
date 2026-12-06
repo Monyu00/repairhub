@@ -83,12 +83,13 @@ export function getSlaExtensionCapability(
 ): TicketTransitionDecision {
   const isAssignedTech = isAssignedTechnician(ticket, viewer);
   const roleAllowed = viewer.role === "admin" || (operation === "set" && isAssignedTech);
+  const unauthorizedError = operation === "clear" ? "僅管理者可清除維修期限延長" : "僅管理者或負責技師可延長維修期限";
 
   return transitionCapability(
-    operation === "clear" ? "僅管理者可清除維修期限延長" : "僅管理者或負責技師可延長維修期限",
+    unauthorizedError,
     roleAllowed,
     ticket.status === "pending" || ticket.status === "in_progress",
-    operation === "clear" ? "僅管理者可清除維修期限延長" : "僅管理者或負責技師可延長維修期限",
+    unauthorizedError,
     "僅待處理或維修中的單據可延長維修期限",
   );
 }
