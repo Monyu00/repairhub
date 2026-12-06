@@ -18,6 +18,7 @@ const STATUS_LABELS: Record<TicketNotificationEvent, string> = {
   closed: "已結案",
   cancelled: "已取消",
   ticket_overdue: "逾期報修",
+  ticket_sla_extended: "技師延長",
 };
 
 export interface ClaimedSocialDelivery extends ClaimedDelivery {
@@ -31,6 +32,7 @@ export interface TicketSocialDisplayData {
   categoryName: string;
   location: string;
   updatedAt: string;
+  slaExtension?: { deadline: string; reason: string; handler: string };
 }
 
 export interface DiscordMessage {
@@ -69,6 +71,23 @@ function renderDiscordMessage(
     `類別：${ticket.categoryName}`,
     `地點：${ticket.location}`,
     ...(overdueDays ? [`逾期天數：${overdueDays} 天`] : []),
+    ...(ticket.slaExtension
+      ? [
+        `新期限：${
+          new Intl.DateTimeFormat("zh-TW", {
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+            timeZone: "Asia/Taipei",
+          }).format(new Date(ticket.slaExtension.deadline))
+        }`,
+        `原因：${ticket.slaExtension.reason}`,
+        `處理者：${ticket.slaExtension.handler}`,
+      ]
+      : []),
     `更新時間：${
       new Intl.DateTimeFormat("zh-TW", {
         year: "numeric",

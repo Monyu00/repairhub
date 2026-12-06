@@ -12,6 +12,11 @@ import {
 const TICKET_ID = "12345678-1234-1234-1234-123456789abc";
 const TRACKING_URL = `https://repairhub.monyu.dev/track/${TICKET_ID}`;
 const OVERDUE_EVENT_AT = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+const SLA_EXTENSION = {
+  deadline: "2026-12-20T23:59:00.000+08:00",
+  reason: "等待零件",
+  handler: "技師 A",
+};
 
 function createDelivery(overrides: Partial<ClaimedSocialDelivery> = {}): ClaimedSocialDelivery {
   return {
@@ -92,6 +97,16 @@ test("renders overdue Social content with current status and overdue days", () =
 
   assert.equal(message.content.split("\n")[1], "狀態：待處理");
   assert.match(message.content, /逾期天數：2 天/);
+});
+
+test("renders technician SLA extension details for Admin", () => {
+  const message = buildMessage("ticket_sla_extended", {
+    slaExtension: SLA_EXTENSION,
+  });
+
+  assert.match(message.content, /新期限：2026\/12\/20 23:59/);
+  assert.match(message.content, /原因：等待零件/);
+  assert.match(message.content, /處理者：技師 A/);
 });
 
 test("maps a missing active target to a permanent channel failure", () => {

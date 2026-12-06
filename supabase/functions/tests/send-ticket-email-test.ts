@@ -12,6 +12,11 @@ import { renderTicketEmail, ticketStatusLabel } from "../send-ticket-email/templ
 const TICKET_ID = "12345678-1234-1234-1234-123456789abc";
 const TRACKING_URL = `https://repairhub.monyu.dev/track/${TICKET_ID}`;
 const OVERDUE_EVENT_AT = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+const SLA_EXTENSION = {
+  deadline: "2026-12-20T23:59:00.000+08:00",
+  reason: "等待零件",
+  handler: "技師 A",
+};
 
 function createDelivery(overrides: Partial<ClaimedEmailDelivery> = {}): ClaimedEmailDelivery {
   return {
@@ -148,6 +153,20 @@ test("renders overdue Email with current status and overdue days", () => {
   assert.match(message.html, /<strong>逾期天數：<\/strong>2 天/);
   assert.match(message.text, /目前狀態：待處理/);
   assert.match(message.text, /逾期天數：2 天/);
+});
+
+test("renders technician SLA extension details for Admin", () => {
+  const message = buildMessage("ticket_sla_extended", {}, {
+    slaExtension: SLA_EXTENSION,
+  });
+
+  assert.equal(message.subject, "【南臺校園維修通報系統】技師已延長報修單 #12345678 期限");
+  assert.match(message.html, /<strong>新期限：<\/strong>2026\/12\/20 23:59/);
+  assert.match(message.html, /<strong>原因：<\/strong>等待零件/);
+  assert.match(message.html, /<strong>處理者：<\/strong>技師 A/);
+  assert.match(message.text, /新期限：2026\/12\/20 23:59/);
+  assert.match(message.text, /原因：等待零件/);
+  assert.match(message.text, /處理者：技師 A/);
 });
 
 test("keys retries by delivery while keeping recipient deliveries independent", () => {

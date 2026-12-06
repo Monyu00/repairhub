@@ -71,7 +71,7 @@ function createRepository(supabaseUrl: string, serviceKey: string): EmailReposit
       const { data, error } = await supabase
         .from("tickets")
         .select(
-          "id, status, description, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name))",
+          "id, status, description, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name)), ticket_overdue_state(sla_extension_deadline, sla_extension_reason, sla_extension_handler)",
         )
         .eq("id", delivery.ticketId)
         .maybeSingle();
@@ -101,6 +101,13 @@ function createRepository(supabaseUrl: string, serviceKey: string): EmailReposit
         description: String(ticket.description ?? ""),
         location,
         updatedAt: delivery.eventAt,
+        slaExtension: firstRelation(ticket.ticket_overdue_state).sla_extension_deadline
+          ? {
+            deadline: String(firstRelation(ticket.ticket_overdue_state).sla_extension_deadline),
+            reason: String(firstRelation(ticket.ticket_overdue_state).sla_extension_reason ?? ""),
+            handler: String(firstRelation(ticket.ticket_overdue_state).sla_extension_handler ?? ""),
+          }
+          : undefined,
       } satisfies TicketEmailDisplayData;
     },
 

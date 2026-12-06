@@ -9,6 +9,7 @@ export interface TicketEmailData {
   location: string;
   updatedAt: string;
   overdueDays?: number | null;
+  slaExtension?: { deadline: string; reason: string; handler: string };
   trackingUrl: string;
 }
 
@@ -90,6 +91,11 @@ const TICKET_EMAIL_COPY: Record<
     heading: "報修單已逾期",
     intro: "您好，此報修單已超過有效處理期限。",
   },
+  ticket_sla_extended: {
+    subject: (shortId) => `【南臺校園維修通報系統】技師已延長報修單 #${shortId} 期限`,
+    heading: "技師已延長維修期限",
+    intro: "您好，負責技師已申請延長此報修單的維修期限。",
+  },
 };
 
 function escapeHtml(value: string): string {
@@ -117,6 +123,18 @@ function formatUpdatedAt(value: string): string {
     minute: "2-digit",
     hour12: false,
   }).format(date);
+}
+
+function formatSlaDeadline(value: string): string {
+  return new Intl.DateTimeFormat("zh-TW", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Taipei",
+  }).format(new Date(value));
 }
 
 function summarizeDescription(value: string): string {
@@ -150,6 +168,22 @@ export function renderTicketEmail(
     ? `<p style="margin:0 0 12px;font-size:16px;line-height:1.7;"><strong>逾期天數：</strong>${overdueDays} 天</p>`
     : "";
   const overdueDaysText = overdueDays ? `逾期天數：${overdueDays} 天\n` : "";
+  const slaExtension = eventType === "ticket_sla_extended" ? data.slaExtension : undefined;
+  const slaDeadline = slaExtension ? formatSlaDeadline(slaExtension.deadline) : "";
+  const slaHtml = slaExtension
+    ? `<p style="margin:0 0 12px;font-size:16px;line-height:1.7;"><strong>新期限：</strong>${
+      escapeHtml(slaDeadline)
+    }</p>
+      <p style="margin:0 0 12px;font-size:16px;line-height:1.7;"><strong>原因：</strong>${
+      escapeHtml(slaExtension.reason)
+    }</p>
+      <p style="margin:0 0 12px;font-size:16px;line-height:1.7;"><strong>處理者：</strong>${
+      escapeHtml(slaExtension.handler)
+    }</p>`
+    : "";
+  const slaText = slaExtension
+    ? `新期限：${slaDeadline}\n原因：${slaExtension.reason}\n處理者：${slaExtension.handler}\n`
+    : "";
   const trackingUrl = escapeHtml(data.trackingUrl);
   const guidance = copy.guidance
     ? `<p style="margin:0 0 24px;font-size:16px;line-height:1.7;"><strong>${escapeHtml(copy.guidance)}</strong></p>`
@@ -176,6 +210,7 @@ export function renderTicketEmail(
       ${descriptionHtml}
       <p style="margin:0 0 12px;font-size:16px;line-height:1.7;"><strong>地點：</strong>${location}</p>
       ${overdueDaysHtml}
+      ${slaHtml}
       <p style="margin:0 0 12px;font-size:16px;line-height:1.7;"><strong>更新時間：</strong>${escapedUpdatedAt}</p>
       ${guidance}
       <a href="${trackingUrl}" style="display:inline-block;min-height:20px;padding:14px 24px;background:#1d4ed8;color:#ffffff;font-size:16px;font-weight:700;line-height:20px;text-decoration:none;border-radius:6px;">查看報修單進度</a>
@@ -195,7 +230,7 @@ ${copy.guidance ?? ""}
 目前狀態：${data.statusLabel}
 報修類別：${data.categoryName}
 ${descriptionSummary ? `問題描述：${descriptionSummary}\n` : ""}地點：${data.location}
-${overdueDaysText}更新時間：${updatedAt}
+${overdueDaysText}${slaText}更新時間：${updatedAt}
 
 查看報修單進度：${data.trackingUrl}
 
