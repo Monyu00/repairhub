@@ -4,7 +4,17 @@ import type { Database } from "@/lib/supabase/database.types";
 
 export type NotificationReadAdapter = SupabaseClient<Database>;
 
-const EVENT_TYPES = ["new_ticket", "assigned", "pending", "in_progress", "completed", "closed", "cancelled"] as const;
+const EVENT_TYPES = [
+  "new_ticket",
+  "assigned",
+  "pending",
+  "in_progress",
+  "completed",
+  "closed",
+  "cancelled",
+  "ticket_overdue",
+  "ticket_sla_extended",
+] as const;
 
 export type NotificationEventType = (typeof EVENT_TYPES)[number];
 

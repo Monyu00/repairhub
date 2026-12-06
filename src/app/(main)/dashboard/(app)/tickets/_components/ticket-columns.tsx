@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type ColumnDef, columnVisibilityFeature, tableFeatures } from "@tanstack/react-table";
 import { Mail, Phone, User } from "lucide-react";
 
+import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { formatTicketDate } from "@/lib/formatters";
 
@@ -36,7 +37,7 @@ export function getTicketColumns(canViewReporter: boolean): ColumnDef<typeof tic
       accessorKey: "status",
       header: "狀態",
       cell: ({ row }) => {
-        return <TicketStatusBadge status={row.original.status} />;
+        return <TicketStatusBadge status={row.original.status} overdueDays={getTicketOverdueDays(row.original)} />;
       },
     },
     {
@@ -116,9 +117,7 @@ export function getTicketColumns(canViewReporter: boolean): ColumnDef<typeof tic
 
   columns.push({
     accessorKey: "createdAt",
-    header: ({ column }) => {
-      return "通報時間";
-    },
+    header: "通報時間",
     cell: ({ row }) => {
       const dateStr = row.getValue("createdAt") as string;
       const formattedDate = formatTicketDate(dateStr);

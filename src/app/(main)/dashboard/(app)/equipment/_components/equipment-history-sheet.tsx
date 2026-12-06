@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Calendar, ClipboardList, Loader2, User } from "lucide-react";
 
+import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -104,7 +105,7 @@ export function EquipmentHistorySheet({ open, onOpenChange, equipment }: Equipme
                   className="bg-card hover:border-primary/40 space-y-2 rounded-lg border p-3.5 text-xs shadow-xs transition-colors"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <TicketStatusBadge status={ticket.status} />
+                    <TicketStatusBadge status={ticket.status} overdueDays={getTicketOverdueDays(ticket)} />
                     <div className="text-muted-foreground flex items-center gap-1 text-xs">
                       <Calendar className="h-3 w-3" />
                       <span>{formatDateOnly(ticket.created_at)}</span>

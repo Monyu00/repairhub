@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { ArrowLeft } from "lucide-react";
 
+import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
 import { getTicketDetailCapabilities } from "@/server/tickets/capabilities";
@@ -12,6 +13,7 @@ import type { TicketDetail } from "@/server/tickets/detail";
 import { AdminActions } from "./admin-actions";
 import { ClosureSection } from "./closure-section";
 import { CompletionSummarySection } from "./completion-summary-section";
+import { SlaExtensionSection } from "./sla-extension-section";
 import { StatusTimeline } from "./status-timeline";
 import { TechnicianClaimButton } from "./technician-claim-button";
 import { TicketInfoSection } from "./ticket-info-section";
@@ -28,6 +30,7 @@ export function TicketDetailView({ detail, userId, userRole, returnTo = "/dashbo
   const { ticket, photos, notes } = detail;
   const isAdmin = userRole === "admin";
   const canViewReporter = isAdmin || userRole === "technician";
+  const canViewSla = isAdmin || userRole === "technician";
   const capabilities = getTicketDetailCapabilities(detail, { role: userRole, userId });
   const canAddNote = capabilities.progressNote.enabled;
   const canSubmitClosure = capabilities.closure.enabled;
@@ -52,7 +55,7 @@ export function TicketDetailView({ detail, userId, userRole, returnTo = "/dashbo
                 <span>報修單詳情</span>
                 <span className="text-muted-foreground font-mono text-base font-normal">#{ticket.id.slice(0, 8)}</span>
               </h1>
-              <TicketStatusBadge status={ticket.status} />
+              <TicketStatusBadge status={ticket.status} overdueDays={getTicketOverdueDays(ticket)} />
             </div>
             <p className="text-muted-foreground text-xs">
               單據識別碼: <span className="font-mono">{ticket.id}</span>
@@ -75,6 +78,8 @@ export function TicketDetailView({ detail, userId, userRole, returnTo = "/dashbo
         <div className="space-y-6 lg:col-span-2">
           {/* Main Info */}
           <TicketInfoSection ticket={ticket} canViewReporter={canViewReporter} photos={photos} />
+
+          {canViewSla && <SlaExtensionSection ticket={ticket} userId={userId} userRole={userRole} />}
 
           {/* Technician Closure Workflow (When in_progress and assigned) */}
           {canSubmitClosure && <ClosureSection ticketId={ticket.id} />}

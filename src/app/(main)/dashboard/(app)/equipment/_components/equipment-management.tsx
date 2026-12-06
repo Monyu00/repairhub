@@ -312,7 +312,10 @@ export function EquipmentManagement({ initialEquipment, buildings }: EquipmentMa
                         </TableCell>
                         <TableCell>
                           {item.current_repair_status ? (
-                            <TicketStatusBadge status={item.current_repair_status} />
+                            <TicketStatusBadge
+                              status={item.current_repair_status}
+                              overdueDays={item.current_repair_overdue_days}
+                            />
                           ) : (
                             <Badge variant="success" className="gap-1">
                               <span className="bg-success size-1.5 shrink-0 rounded-full" />

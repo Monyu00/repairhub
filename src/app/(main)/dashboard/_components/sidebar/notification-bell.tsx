@@ -32,6 +32,8 @@ const NOTIFICATION_LABELS: Record<NotificationEventType, string> = {
   completed: "已完工",
   closed: "已結案",
   cancelled: "已取消",
+  ticket_overdue: "逾期通知",
+  ticket_sla_extended: "維修期限延長通知",
 };
 
 export function NotificationBell({ result }: NotificationBellProps) {

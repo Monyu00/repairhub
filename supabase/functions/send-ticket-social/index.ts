@@ -73,7 +73,7 @@ function createRepository(supabaseUrl: string, serviceKey: string): SocialReposi
       const { data, error } = await supabase
         .from("tickets")
         .select(
-          "id, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name))",
+          "id, status, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name)), ticket_overdue_state(sla_extension_deadline, sla_extension_reason, sla_extension_handler)",
         )
         .eq("id", delivery.ticketId)
         .maybeSingle();
@@ -97,9 +97,17 @@ function createRepository(supabaseUrl: string, serviceKey: string): SocialReposi
       return {
         ticketId: String(ticket.id),
         webhookUrl,
+        statusLabel: String(ticket.status) === "pending" ? "待處理" : "維修中",
         categoryName,
         location,
         updatedAt: delivery.eventAt,
+        slaExtension: firstRelation(ticket.ticket_overdue_state).sla_extension_deadline
+          ? {
+            deadline: String(firstRelation(ticket.ticket_overdue_state).sla_extension_deadline),
+            reason: String(firstRelation(ticket.ticket_overdue_state).sla_extension_reason ?? ""),
+            handler: String(firstRelation(ticket.ticket_overdue_state).sla_extension_handler ?? ""),
+          }
+          : undefined,
       } satisfies TicketSocialDisplayData;
     },
 

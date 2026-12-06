@@ -30,6 +30,8 @@ const record: TicketRecord = {
   notesCount: 0,
   createdAt: "2026-11-04T12:00:00.000Z",
   updatedAt: "2026-11-04T12:00:00.000Z",
+  statusEnteredAt: null,
+  slaExtension: null,
 };
 
 test("Repair Record mobile card exposes one stretched Ticket Detail link", () => {

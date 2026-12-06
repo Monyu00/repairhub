@@ -8,6 +8,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpDown, CheckCircle2, ChevronLeftIcon, ChevronRightIcon, ClipboardX } from "lucide-react";
 
 import { toggleTicketSortParam } from "@/app/(main)/dashboard/(app)/tickets/_components/ticket-url-state";
+import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -125,7 +126,7 @@ export function KanbanTableView({
                     </Link>
                   </TableCell>
                   <TableCell className="py-3">
-                    <TicketStatusBadge status={ticket.status} />
+                    <TicketStatusBadge status={ticket.status} overdueDays={getTicketOverdueDays(ticket)} />
                   </TableCell>
                   <TableCell className="py-3 text-xs font-medium">{ticket.category.name}</TableCell>
                   <TableCell className="py-3 text-xs">

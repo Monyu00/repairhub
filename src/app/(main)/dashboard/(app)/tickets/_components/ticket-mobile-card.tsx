@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Calendar, Mail, MapPin, Phone, User } from "lucide-react";
 
+import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
@@ -31,7 +32,7 @@ export function TicketMobileCard({ ticket, canViewReporter, href }: TicketMobile
             </span>
             <span className="bg-muted rounded px-1.5 py-0.5 text-xs font-medium">{ticket.category.name}</span>
           </div>
-          <TicketStatusBadge status={ticket.status} />
+          <TicketStatusBadge status={ticket.status} overdueDays={getTicketOverdueDays(ticket)} />
         </div>
 
         <div className="space-y-1.5 text-xs">

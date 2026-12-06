@@ -4,7 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
 
-import { normalizeTicketRow, queryTickets } from "./query";
+import { normalizeTicketRow, queryTickets, type ViewerContext } from "./query";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -53,6 +53,40 @@ test("normalizeTicketRow defaults notesCount to zero without notes", () => {
   );
 
   assert.equal(record.notesCount, 0);
+});
+
+test("normalizeTicketRow exposes status timing and SLA Extension only to privileged viewers", () => {
+  const raw = {
+    id: "00000000-0000-4000-8000-000000000001",
+    status: "pending",
+    overdue_state: [
+      {
+        status_entered_at: "2026-12-02T15:59:00.000Z",
+        sla_extension_deadline: "2026-12-09",
+        sla_extension_reason: "等待零件",
+        sla_extension_handler: "00000000-0000-4000-8000-000000000003",
+        sla_extension_updated_at: "2026-12-03T00:00:00.000Z",
+      },
+    ],
+  };
+  const publicViewer: ViewerContext = { role: null };
+  const technicianViewer: ViewerContext = {
+    role: "technician",
+    userId: "00000000-0000-4000-8000-000000000002",
+  };
+
+  assert.deepEqual(normalizeTicketRow(raw, publicViewer).statusEnteredAt, null);
+  assert.deepEqual(normalizeTicketRow(raw, publicViewer).slaExtension, null);
+  assert.deepEqual(normalizeTicketRow(raw, technicianViewer), {
+    ...normalizeTicketRow(raw, technicianViewer),
+    statusEnteredAt: "2026-12-02T15:59:00.000Z",
+    slaExtension: {
+      deadline: "2026-12-09",
+      reason: "等待零件",
+      handlerName: "00000000-0000-4000-8000-000000000003",
+      updatedAt: "2026-12-03T00:00:00.000Z",
+    },
+  });
 });
 
 test("queryTickets rejects invalid external identifiers without querying", async () => {
