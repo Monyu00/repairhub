@@ -6,6 +6,7 @@ import {
   type DeliverySender,
   DeliverySendError,
 } from "../_shared/delivery/execution.ts";
+import { getOverdueDays } from "../_shared/delivery/overdue-days.ts";
 
 const STATUS_LABELS: Record<TicketNotificationEvent, string> = {
   new_ticket: "待處理",
@@ -16,6 +17,7 @@ const STATUS_LABELS: Record<TicketNotificationEvent, string> = {
   completed: "已完成",
   closed: "已結案",
   cancelled: "已取消",
+  ticket_overdue: "逾期報修",
 };
 
 export interface ClaimedSocialDelivery extends ClaimedDelivery {
@@ -25,6 +27,7 @@ export interface ClaimedSocialDelivery extends ClaimedDelivery {
 export interface TicketSocialDisplayData {
   ticketId: string;
   webhookUrl: string;
+  statusLabel?: string;
   categoryName: string;
   location: string;
   updatedAt: string;
@@ -58,11 +61,14 @@ function renderDiscordMessage(
   ticket: TicketSocialDisplayData,
   trackingUrl: string,
 ): string {
+  const overdueDays = eventType === "ticket_overdue" ? getOverdueDays(ticket.updatedAt) : null;
+
   return [
     `報修單編號：#${ticket.ticketId.slice(0, 8)}`,
-    `狀態：${STATUS_LABELS[eventType]}`,
+    `狀態：${eventType === "ticket_overdue" ? ticket.statusLabel ?? STATUS_LABELS[eventType] : STATUS_LABELS[eventType]}`,
     `類別：${ticket.categoryName}`,
     `地點：${ticket.location}`,
+    ...(overdueDays ? [`逾期天數：${overdueDays} 天`] : []),
     `更新時間：${
       new Intl.DateTimeFormat("zh-TW", {
         year: "numeric",

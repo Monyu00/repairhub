@@ -73,7 +73,7 @@ function createRepository(supabaseUrl: string, serviceKey: string): SocialReposi
       const { data, error } = await supabase
         .from("tickets")
         .select(
-          "id, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name))",
+          "id, status, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name))",
         )
         .eq("id", delivery.ticketId)
         .maybeSingle();
@@ -97,6 +97,7 @@ function createRepository(supabaseUrl: string, serviceKey: string): SocialReposi
       return {
         ticketId: String(ticket.id),
         webhookUrl,
+        statusLabel: String(ticket.status) === "pending" ? "待處理" : "維修中",
         categoryName,
         location,
         updatedAt: delivery.eventAt,

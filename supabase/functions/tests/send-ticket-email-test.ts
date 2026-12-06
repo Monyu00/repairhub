@@ -11,6 +11,7 @@ import { renderTicketEmail, ticketStatusLabel } from "../send-ticket-email/templ
 
 const TICKET_ID = "12345678-1234-1234-1234-123456789abc";
 const TRACKING_URL = `https://repairhub.monyu.dev/track/${TICKET_ID}`;
+const OVERDUE_EVENT_AT = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
 
 function createDelivery(overrides: Partial<ClaimedEmailDelivery> = {}): ClaimedEmailDelivery {
   return {
@@ -134,6 +135,19 @@ test("renders assignment and return-to-pending Email copy", () => {
     assert.match(message.text, copy);
     assert.match(message.html, copy);
   }
+});
+
+test("renders overdue Email with current status and overdue days", () => {
+  const message = buildMessage("ticket_overdue", { eventAt: OVERDUE_EVENT_AT }, {
+    statusLabel: "待處理",
+    updatedAt: OVERDUE_EVENT_AT,
+  });
+
+  assert.equal(message.subject, "【南臺校園維修通報系統】報修單 #12345678 已逾期");
+  assert.match(message.html, /<strong>目前狀態：<\/strong>待處理/);
+  assert.match(message.html, /<strong>逾期天數：<\/strong>2 天/);
+  assert.match(message.text, /目前狀態：待處理/);
+  assert.match(message.text, /逾期天數：2 天/);
 });
 
 test("keys retries by delivery while keeping recipient deliveries independent", () => {

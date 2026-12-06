@@ -11,6 +11,7 @@ import {
 
 const TICKET_ID = "12345678-1234-1234-1234-123456789abc";
 const TRACKING_URL = `https://repairhub.monyu.dev/track/${TICKET_ID}`;
+const OVERDUE_EVENT_AT = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
 
 function createDelivery(overrides: Partial<ClaimedSocialDelivery> = {}): ClaimedSocialDelivery {
   return {
@@ -36,10 +37,13 @@ function createTicketData(overrides: Partial<TicketSocialDisplayData> = {}): Tic
   };
 }
 
-function buildMessage(eventType: TicketNotificationEvent = "report_submitted") {
+function buildMessage(
+  eventType: TicketNotificationEvent = "report_submitted",
+  ticketOverrides: Partial<TicketSocialDisplayData> = {},
+) {
   return socialChannel.buildMessage(
     createDelivery({ eventType }),
-    createTicketData(),
+    createTicketData(ticketOverrides),
     TRACKING_URL,
     eventType,
   );
@@ -78,6 +82,16 @@ test("renders every Ticket lifecycle label", () => {
   for (const [eventType, label] of cases) {
     assert.equal(buildMessage(eventType).content.split("\n")[1], `狀態：${label}`);
   }
+});
+
+test("renders overdue Social content with current status and overdue days", () => {
+  const message = buildMessage("ticket_overdue", {
+    statusLabel: "待處理",
+    updatedAt: OVERDUE_EVENT_AT,
+  });
+
+  assert.equal(message.content.split("\n")[1], "狀態：待處理");
+  assert.match(message.content, /逾期天數：2 天/);
 });
 
 test("maps a missing active target to a permanent channel failure", () => {

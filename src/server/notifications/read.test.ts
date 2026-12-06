@@ -102,7 +102,16 @@ const notificationExpectation = (eventType: string) => ({
 const userId = "00000000-0000-4000-8000-000000000001";
 
 test("getNotifications maps every supported event type and exact unread count", async () => {
-  const eventTypes = ["new_ticket", "assigned", "pending", "in_progress", "completed", "closed", "cancelled"];
+  const eventTypes = [
+    "new_ticket",
+    "assigned",
+    "pending",
+    "in_progress",
+    "completed",
+    "closed",
+    "cancelled",
+    "ticket_overdue",
+  ];
 
   for (const eventType of eventTypes) {
     const { adapter } = createAdapter({ data: [notificationRow(eventType)], unreadCount: 7 });

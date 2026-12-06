@@ -71,7 +71,7 @@ function createRepository(supabaseUrl: string, serviceKey: string): EmailReposit
       const { data, error } = await supabase
         .from("tickets")
         .select(
-          "id, description, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name))",
+          "id, status, description, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name))",
         )
         .eq("id", delivery.ticketId)
         .maybeSingle();
@@ -94,7 +94,9 @@ function createRepository(supabaseUrl: string, serviceKey: string): EmailReposit
 
       return {
         ticketId: String(ticket.id),
-        statusLabel: ticketStatusLabel(delivery.eventType),
+        statusLabel: delivery.eventType === "ticket_overdue"
+          ? ticketStatusLabel(String(ticket.status ?? ""))
+          : ticketStatusLabel(delivery.eventType),
         categoryName,
         description: String(ticket.description ?? ""),
         location,
