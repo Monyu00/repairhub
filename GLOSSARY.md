@@ -118,6 +118,14 @@ _Avoid_: Notification (ambiguous with Delivery), alert, push
 The Delivery confirming to the Reporter that their Ticket was successfully created. Sent when the Ticket is ready for notifications, separate from the notice sent to subscribed Technicians.
 _Avoid_: 報修成功信, receipt, acknowledgement
 
+**Overdue Notice** (逾期通知):
+The Delivery sent to Admins when an unresolved Ticket first becomes an **Overdue Ticket** or becomes overdue again after an **SLA Extension** expires.
+_Avoid_: Overdue alert, late notice
+
+**SLA Extension Notice** (維修延長通知):
+The Delivery sent to Admins when the assigned **Technician** changes a Ticket's **SLA Extension**.
+_Avoid_: Delay notice, extension alert
+
 **Notification Preference**:
 A per-account switch controlling whether one event type is eligible for Delivery and In-app Notification. Stored as a flat object on the account's profile; a missing event key defaults to enabled.
 _Avoid_: Subscription, opt-out, notification setting, 通知訂閱
@@ -187,6 +195,14 @@ _Avoid_: Duplicate ticket, duplicate report, similar ticket
 **Return to Pending**:
 An admin resetting an in-progress ticket back to pending status and clearing its assigned technician so it can be claimed or assigned again.
 _Avoid_: Unassign, reset, withdraw
+
+**Overdue Ticket** (逾期報修單):
+An unresolved **Ticket** whose current **Pending** or **In Progress** state has exceeded its allowed repair window; three days for Pending and seven days for In Progress.
+_Avoid_: Late ticket, SLA violation, overdue status
+
+**SLA Extension** (維修期限延長):
+A reason-based adjustment that replaces an open Ticket's allowed repair window. The assigned **Technician** or an **Admin** may set it; only an Admin may clear it.
+_Avoid_: Delay, pause, exemption
 
 **Deactivation**:
 An admin disabling a user account. The account and all its data are preserved, but the user can no longer log in. Reversible — an admin can reactivate the account at any time.
