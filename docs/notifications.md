@@ -18,6 +18,12 @@ Sender 是獨立的 `send-ticket-social`，同樣只接受內部 service secret�
 
 收件規則沿用 In-app Notification：新 Ticket 送 active Admin 與訂閱該 Category 的 active Technician，狀態變更送 assigned Technician、登入 Reporter 與 active Admin。狀態與指派通知三個通道皆不排除操作者。匿名報修者只走 Email，不會產生 Social Delivery。
 
+## 逾期與維修期限延長通知
+
+Pending / In Progress Ticket 的逾期時鐘與 SLA Extension 存在 `ticket_overdue_state`；Pending 三日、In Progress 七日。SLA Extension 會替換逾期邊界，只允許 Admin 或負責 Technician 設定，只有 Admin 可清除，並以 `status_change` 記事留下期限、原因與處理者。
+
+`pg_cron` 每日 01:00 UTC 執行 `notify_overdue_tickets()`，對剛逾期或 SLA Extension 逾期的 Ticket 建立 `ticket_overdue`；設定 SLA Extension 後立即建立 `ticket_sla_extended`。兩種事件都送 active Admin，且走 In-app Notification 與 Email / Social 共用的偏好與派送鏈；去重鍵包含事件時間，因此新的逾期邊界會再次通知，舊事件不會重播。
+
 ## 必要 secrets
 
 在 Supabase Vault 建立下列兩個 secret，兩者都不得寫入 repo：

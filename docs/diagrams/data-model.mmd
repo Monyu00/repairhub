@@ -11,6 +11,7 @@ erDiagram
   profiles |o--o{ tickets : "受指派"
   tickets ||--o{ ticket_photos : "佐證照片"
   tickets ||--o{ ticket_notes : "記事與狀態流轉"
+  tickets ||--o| ticket_overdue_state : "逾期時鐘"
   tickets ||--o{ notification_log : "派送帳務"
   tickets ||--o{ notifications : "站內通知"
   profiles ||--o{ notifications : "接收"
@@ -85,6 +86,14 @@ erDiagram
     ticket_note_type type
     text content
   }
+  ticket_overdue_state {
+    uuid ticket_id PK_FK
+    timestamptz status_entered_at
+    timestamptz sla_extension_deadline
+    text sla_extension_reason
+    text sla_extension_handler
+    timestamptz sla_extension_updated_at
+  }
   notification_log {
     uuid id PK
     uuid ticket_id FK
@@ -126,8 +135,8 @@ erDiagram
   }
 ```
 
-權威來源：本檔列出全部 14 張表；`data-model.svg` 是領域總覽（8 實體，Diagram Design 的 ER 上限），
-`data-model-detail.svg` 是工單記事、通知帳務與公告的明細。
+權威來源：本檔列出全部 15 張表；`data-model.svg` 是領域總覽（8 實體，Diagram Design 的 ER 上限），
+`data-model-detail.svg` 是工單記事、逾期時鐘、通知帳務與公告的明細。
 
 未畫出的共用欄位：`created_at` / `updated_at`（各表皆有）、`tickets.reporter_name`、
 `reporter_department`、`reporter_phone`、`equipment_name`、`rated_at`，以及 `notification_log.event_key`

@@ -9,8 +9,8 @@ web
 ## Users
 
 - **Reporter (報修者)**: 校園內的學生、教職員工與訪客。遇到現場設施損壞時，透過行動端掃碼或網頁快速通報，並可追蹤修復進度與提供滿意度評分。
-- **Technician (維修技師)**: 負責校園設施修繕的內部技師團隊。瀏覽所屬分類待修工單、自主接單 (Claim)、記錄現場維修進度並上傳完工照片佐證。
-- **Admin (管理員)**: 總務與設施管理主管。負責全域工單指派 (Assignment)、退回待處理 (Return to Pending)、設備與空間生命週期管理、統計報表分析與系統公告發布。
+- **Technician (維修技師)**: 負責校園設施修繕的內部技師團隊。瀏覽所屬分類待修工單、自主接單 (Claim)、記錄現場維修進度並上傳完工照片佐證，也可延長負責工單的維修期限。
+- **Admin (管理員)**: 總務與設施管理主管。負責全域工單指派 (Assignment)、退回待處理 (Return to Pending)、維修期限延長與清除、設備與空間生命週期管理、統計報表分析與系統公告發布。
 
 ## Product Purpose
 
@@ -23,6 +23,7 @@ web
 - 支援免登入快速掃碼通報與登入會員專屬追蹤儀表板。
 - 建立 Building（建築）與 Space（空間）兩級場域，結合 Equipment（設備）QR Code 綁定，實現單一設備全生命週期維修履歷。
 - 嚴謹的工單原子化接單機制與照片佐證完工驗收閉環（滿意度評分、7 天自動關單、未完成重開單）。
+- Pending 超過三日、In Progress 超過七日時派生 Overdue Ticket；SLA Extension 只調整逾期邊界，不改變工單狀態。
 
 ## Operating Context
 
@@ -48,6 +49,7 @@ web
   - [0001-supabase-over-firebase.md](file:///d:/RepairHub/docs/adr/0001-supabase-over-firebase.md)
   - [0002-mixed-auth-anonymous-and-login.md](file:///d:/RepairHub/docs/adr/0002-mixed-auth-anonymous-and-login.md)
   - [0003-notifications-via-database-webhook.md](file:///d:/RepairHub/docs/adr/0003-notifications-via-database-webhook.md)
+  - [0014-overdue-tickets-as-derived-state.md](file:///d:/RepairHub/docs/adr/0014-overdue-tickets-as-derived-state.md)
 - 系統功能架構與選單定義：[sidebar-items.ts](file:///d:/RepairHub/src/navigation/sidebar/sidebar-items.ts)
 
 ## Product Principles
