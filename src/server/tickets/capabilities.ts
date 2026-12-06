@@ -76,6 +76,23 @@ export function getProgressNoteCapability(
   return capability(viewer.role === "admin" || isAssignedTech, "無權限為此單據新增進度備註");
 }
 
+export function getSlaExtensionCapability(
+  ticket: TicketTransitionFacts,
+  viewer: TicketDetailViewer,
+  operation: "set" | "clear",
+): TicketTransitionDecision {
+  const isAssignedTech = isAssignedTechnician(ticket, viewer);
+  const roleAllowed = viewer.role === "admin" || (operation === "set" && isAssignedTech);
+
+  return transitionCapability(
+    operation === "clear" ? "僅管理者可清除維修期限延長" : "僅管理者或負責技師可延長維修期限",
+    roleAllowed,
+    ticket.status === "pending" || ticket.status === "in_progress",
+    operation === "clear" ? "僅管理者可清除維修期限延長" : "僅管理者或負責技師可延長維修期限",
+    "僅待處理或維修中的單據可延長維修期限",
+  );
+}
+
 export function getTicketTransitionCapability(
   ticket: TicketTransitionFacts,
   viewer: TicketDetailViewer,

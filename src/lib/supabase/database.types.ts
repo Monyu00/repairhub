@@ -622,6 +622,15 @@ export type Database = {
         Args: { ordered_ids: string[]; target_building_id: string };
         Returns: undefined;
       };
+      set_ticket_sla_extension: {
+        Args: {
+          p_clear: boolean;
+          p_deadline: string | null;
+          p_reason: string | null;
+          p_ticket_id: string;
+        };
+        Returns: undefined;
+      };
       report_aggregates: {
         Args: { p_from: string | null; p_to: string | null };
         Returns: Json;

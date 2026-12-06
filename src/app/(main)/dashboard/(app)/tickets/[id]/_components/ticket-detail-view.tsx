@@ -13,6 +13,7 @@ import type { TicketDetail } from "@/server/tickets/detail";
 import { AdminActions } from "./admin-actions";
 import { ClosureSection } from "./closure-section";
 import { CompletionSummarySection } from "./completion-summary-section";
+import { SlaExtensionSection } from "./sla-extension-section";
 import { StatusTimeline } from "./status-timeline";
 import { TechnicianClaimButton } from "./technician-claim-button";
 import { TicketInfoSection } from "./ticket-info-section";
@@ -76,6 +77,8 @@ export function TicketDetailView({ detail, userId, userRole, returnTo = "/dashbo
         <div className="space-y-6 lg:col-span-2">
           {/* Main Info */}
           <TicketInfoSection ticket={ticket} canViewReporter={canViewReporter} photos={photos} />
+
+          {canViewReporter && <SlaExtensionSection ticket={ticket} userId={userId} userRole={userRole} />}
 
           {/* Technician Closure Workflow (When in_progress and assigned) */}
           {canSubmitClosure && <ClosureSection ticketId={ticket.id} />}

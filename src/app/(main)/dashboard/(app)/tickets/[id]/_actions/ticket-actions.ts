@@ -6,6 +6,7 @@ import { requireAdmin, requireAuth, safeAction } from "@/server/auth";
 import { actorFromAuthUser, transitionTicket } from "@/server/tickets/lifecycle";
 import { addProgressNote as addTicketProgressNote } from "@/server/tickets/progress-note";
 import { type AssignableTechnician, getAssignableTechnicians } from "@/server/tickets/read";
+import { updateSlaExtension } from "@/server/tickets/sla-extension";
 
 /**
  * Adds a progress note to the ticket without changing its status.
@@ -150,5 +151,57 @@ export async function returnToPending(ticketId: string): Promise<{ success: bool
     });
 
     return result.success ? { success: true } : { success: false, error: result.error };
+  });
+}
+
+/**
+ * Thin Adapter: Sets or replaces an SLA Extension (Admin or assigned Technician).
+ */
+export async function setSlaExtension(
+  ticketId: string,
+  deadline: string,
+  reason: string,
+): Promise<{ success: boolean; error?: string }> {
+  return safeAction(async () => {
+    const user = await requireAuth();
+    if (user.role !== "admin" && user.role !== "technician") {
+      return { success: false, error: "僅管理者或負責技師可延長維修期限" };
+    }
+
+    const result = await updateSlaExtension(user.supabase, {
+      ticketId,
+      actor: { type: user.role, userId: user.userId },
+      operation: "set",
+      deadline,
+      reason,
+    });
+
+    if (!result.success) return result;
+
+    revalidatePath(`/dashboard/tickets/${ticketId}`);
+    return { success: true };
+  });
+}
+
+/**
+ * Thin Adapter: Clears an SLA Extension (Admin only).
+ */
+export async function clearSlaExtension(ticketId: string): Promise<{ success: boolean; error?: string }> {
+  return safeAction(async () => {
+    const user = await requireAuth();
+    if (user.role !== "admin") {
+      return { success: false, error: "僅管理者可清除維修期限延長" };
+    }
+
+    const result = await updateSlaExtension(user.supabase, {
+      ticketId,
+      actor: { type: "admin", userId: user.userId },
+      operation: "clear",
+    });
+
+    if (!result.success) return result;
+
+    revalidatePath(`/dashboard/tickets/${ticketId}`);
+    return { success: true };
   });
 }
