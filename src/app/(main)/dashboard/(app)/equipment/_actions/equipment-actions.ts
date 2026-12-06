@@ -2,8 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 
+import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import type { Database } from "@/lib/supabase/database.types";
 import { requireAdmin, safeAction } from "@/server/auth";
+import type { TicketSlaExtension } from "@/server/tickets/query";
 
 export type TicketStatus = Database["public"]["Enums"]["ticket_status"];
 
@@ -30,6 +32,7 @@ export interface EquipmentRow {
   updated_at: string;
   space: EquipmentSpaceInfo;
   current_repair_status: TicketStatus | null;
+  current_repair_overdue_days: number | null;
 }
 
 export interface EquipmentFormData {
@@ -46,6 +49,32 @@ export interface EquipmentTicketHistoryItem {
   description: string;
   created_at: string;
   reporter_email: string;
+  statusEnteredAt: string | null;
+  slaExtension: TicketSlaExtension | null;
+}
+
+function toTicketOverdueState(raw: unknown): {
+  statusEnteredAt: string | null;
+  slaExtension: TicketSlaExtension | null;
+} {
+  const value = (Array.isArray(raw) ? raw[0] : raw) as Record<string, unknown> | undefined;
+  const deadline = value?.sla_extension_deadline;
+  const reason = value?.sla_extension_reason;
+  const handler = value?.sla_extension_handler;
+  const updatedAt = value?.sla_extension_updated_at;
+
+  return {
+    statusEnteredAt: value?.status_entered_at ? String(value.status_entered_at) : null,
+    slaExtension:
+      deadline && reason && handler && updatedAt
+        ? {
+            deadline: String(deadline),
+            reason: String(reason),
+            handler: String(handler),
+            updatedAt: String(updatedAt),
+          }
+        : null,
+  };
 }
 
 export async function fetchEquipmentList(): Promise<{
@@ -65,7 +94,14 @@ export async function fetchEquipmentList(): Promise<{
       warranty_expiry,
       created_at,
       updated_at,
-      tickets!left(status),
+      tickets!left(
+        status,
+        status_entered_at,
+        sla_extension_deadline,
+        sla_extension_reason,
+        sla_extension_handler,
+        sla_extension_updated_at
+      ),
       space:spaces(
         id,
         name,
@@ -95,7 +131,17 @@ export async function fetchEquipmentList(): Promise<{
       const item = (raw ?? {}) as RawEquipment;
       const spaceRaw = Array.isArray(item.space) ? item.space[0] : item.space;
       const spaceData = (spaceRaw ?? {}) as Record<string, unknown>;
-      const activeTickets = (Array.isArray(item.tickets) ? item.tickets : []) as Array<{ status: TicketStatus }>;
+      const activeTickets = (Array.isArray(item.tickets) ? item.tickets : []) as Array<{
+        status: TicketStatus;
+        status_entered_at: string | null;
+        sla_extension_deadline: string | null;
+        sla_extension_reason: string | null;
+        sla_extension_handler: string | null;
+        sla_extension_updated_at: string | null;
+      }>;
+      const currentTicket =
+        activeTickets.find(({ status }) => status === "in_progress") ??
+        activeTickets.find(({ status }) => status === "pending");
 
       let buildingData = { id: "", name: "未知地點", code: "" };
       if (spaceData.building) {
@@ -114,11 +160,14 @@ export async function fetchEquipmentList(): Promise<{
         warranty_expiry: item.warranty_expiry ? String(item.warranty_expiry) : null,
         created_at: String(item.created_at ?? ""),
         updated_at: String(item.updated_at ?? ""),
-        current_repair_status: activeTickets.some((ticket) => ticket.status === "in_progress")
-          ? "in_progress"
-          : activeTickets.some((ticket) => ticket.status === "pending")
-            ? "pending"
-            : null,
+        current_repair_status: currentTicket?.status ?? null,
+        current_repair_overdue_days: currentTicket
+          ? getTicketOverdueDays({
+              status: currentTicket.status,
+              statusEnteredAt: currentTicket.status_entered_at,
+              slaExtension: toTicketOverdueState(currentTicket).slaExtension,
+            })
+          : null,
         space: {
           id: String(spaceData.id ?? ""),
           name: String(spaceData.name ?? "未知空間"),
@@ -263,7 +312,22 @@ export async function fetchEquipmentTickets(equipmentId: string): Promise<{
 
     const { data: tickets, error: fetchError } = await supabase
       .from("tickets")
-      .select("id, status, description, created_at, reporter_email")
+      .select(
+        `
+        id,
+        status,
+        description,
+        created_at,
+        reporter_email,
+        overdue_state:ticket_overdue_state(
+          status_entered_at,
+          sla_extension_deadline,
+          sla_extension_reason,
+          sla_extension_handler,
+          sla_extension_updated_at
+        )
+      `,
+      )
       .eq("equipment_id", equipmentId)
       .order("created_at", { ascending: false });
 
@@ -272,7 +336,17 @@ export async function fetchEquipmentTickets(equipmentId: string): Promise<{
       return { success: false, error: "讀取歷史報修單失敗", tickets: [] };
     }
 
-    return { success: true, tickets: (tickets ?? []) as EquipmentTicketHistoryItem[] };
+    return {
+      success: true,
+      tickets: ((tickets ?? []) as Array<Record<string, unknown>>).map((ticket) => ({
+        id: String(ticket.id ?? ""),
+        status: ticket.status as TicketStatus,
+        description: String(ticket.description ?? ""),
+        created_at: String(ticket.created_at ?? ""),
+        reporter_email: String(ticket.reporter_email ?? ""),
+        ...toTicketOverdueState(ticket.overdue_state),
+      })),
+    };
   });
 
   if (!result.success) {

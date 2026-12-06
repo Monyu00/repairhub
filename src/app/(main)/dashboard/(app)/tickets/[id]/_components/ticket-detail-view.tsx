@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { ArrowLeft } from "lucide-react";
 
+import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
 import { getTicketDetailCapabilities } from "@/server/tickets/capabilities";
@@ -52,7 +53,7 @@ export function TicketDetailView({ detail, userId, userRole, returnTo = "/dashbo
                 <span>報修單詳情</span>
                 <span className="text-muted-foreground font-mono text-base font-normal">#{ticket.id.slice(0, 8)}</span>
               </h1>
-              <TicketStatusBadge status={ticket.status} />
+              <TicketStatusBadge status={ticket.status} overdueDays={getTicketOverdueDays(ticket)} />
             </div>
             <p className="text-muted-foreground text-xs">
               單據識別碼: <span className="font-mono">{ticket.id}</span>

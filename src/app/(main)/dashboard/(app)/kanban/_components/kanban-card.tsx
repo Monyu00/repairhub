@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Calendar, CheckCircle2, Hand, Mail, MapPin, MessageSquare, Phone, User } from "lucide-react";
 
+import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -54,7 +55,7 @@ export function KanbanCard({
           </div>
 
           <div className="relative z-10 flex flex-col items-end gap-1.5">
-            {showStatus && <TicketStatusBadge status={ticket.status} />}
+            {showStatus && <TicketStatusBadge status={ticket.status} overdueDays={getTicketOverdueDays(ticket)} />}
             {(onClaim ?? onSendCompletion) && (
               <div className="flex flex-col items-end gap-1.5">
                 {onClaim && ticket.status === "pending" && <KanbanClaimButton ticket={ticket} onClaim={onClaim} />}

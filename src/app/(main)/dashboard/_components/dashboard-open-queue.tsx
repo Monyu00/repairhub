@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ArrowRight, Inbox } from "lucide-react";
 
+import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -51,7 +52,7 @@ export function DashboardOpenQueue({ tickets, viewAllHref, viewAllLabel }: Dashb
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <TicketStatusBadge status={ticket.status} />
+                      <TicketStatusBadge status={ticket.status} overdueDays={getTicketOverdueDays(ticket)} />
                       <span className="text-foreground group-hover:text-primary truncate text-sm font-medium">
                         {ticket.category.name}
                       </span>

@@ -31,6 +31,8 @@ function createDetail(status: (typeof statuses)[number], assignedTo: string): Ti
       notesCount: 0,
       createdAt: "2026-11-08T00:00:00.000Z",
       updatedAt: "2026-11-08T00:00:00.000Z",
+      statusEnteredAt: null,
+      slaExtension: null,
     },
     photos: [],
     notes: [],

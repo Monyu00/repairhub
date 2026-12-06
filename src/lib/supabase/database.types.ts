@@ -537,6 +537,41 @@ export type Database = {
           },
         ];
       };
+      ticket_overdue_state: {
+        Row: {
+          sla_extension_deadline: string | null;
+          sla_extension_handler: string | null;
+          sla_extension_reason: string | null;
+          sla_extension_updated_at: string | null;
+          status_entered_at: string;
+          ticket_id: string;
+        };
+        Insert: {
+          sla_extension_deadline?: string | null;
+          sla_extension_handler?: string | null;
+          sla_extension_reason?: string | null;
+          sla_extension_updated_at?: string | null;
+          status_entered_at: string;
+          ticket_id: string;
+        };
+        Update: {
+          sla_extension_deadline?: string | null;
+          sla_extension_handler?: string | null;
+          sla_extension_reason?: string | null;
+          sla_extension_updated_at?: string | null;
+          status_entered_at?: string;
+          ticket_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ticket_overdue_state_ticket_id_fkey";
+            columns: ["ticket_id"];
+            isOneToOne: true;
+            referencedRelation: "tickets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Views: {
       [_ in never]: never;
