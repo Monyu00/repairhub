@@ -15,6 +15,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatShortDateTime } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { markAllNotificationsRead, markNotificationRead } from "@/server/notifications/actions";
@@ -88,65 +89,67 @@ export function NotificationBell({ result }: NotificationBellProps) {
             ) : null}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-[calc(100vw-1.5rem)] max-w-80">
-          <DropdownMenuLabel>通知</DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          {result.unreadCount > 0 ? (
-            <DropdownMenuItem disabled={isPending} onSelect={handleMarkAllClick}>
-              全部已讀
-            </DropdownMenuItem>
-          ) : null}
-          {error ? (
-            <DropdownMenuLabel role="alert" className="text-destructive">
-              {error}
-            </DropdownMenuLabel>
-          ) : null}
-          {result.notifications.length === 0 ? (
-            <DropdownMenuLabel className="text-muted-foreground font-normal">目前沒有通知</DropdownMenuLabel>
-          ) : (
-            result.notifications.map((notification) => (
-              <DropdownMenuItem
-                key={notification.id}
-                className="block rounded-md px-1.5 py-2"
-                disabled={isPending}
-                onSelect={(event) => handleNotificationClick(notification, event)}
-              >
-                <span className="flex flex-col gap-1">
-                  <span className="flex w-full items-center justify-between gap-2">
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "size-1.5 shrink-0 rounded-full",
-                          notification.isRead ? "bg-transparent" : "bg-primary",
-                        )}
-                      />
-                      <span className="min-w-0 truncate font-medium">
-                        {NOTIFICATION_LABELS[notification.eventType]}
-                        {notification.ticket ? ` #${notification.ticketId.slice(0, 8)}` : ""}
+        <DropdownMenuContent align="end" className="h-80 w-[calc(100vw-1.5rem)] max-w-80 p-0">
+          <ScrollArea className="h-full p-1">
+            <DropdownMenuLabel>通知</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {result.unreadCount > 0 ? (
+              <DropdownMenuItem disabled={isPending} onSelect={handleMarkAllClick}>
+                全部已讀
+              </DropdownMenuItem>
+            ) : null}
+            {error ? (
+              <DropdownMenuLabel role="alert" className="text-destructive">
+                {error}
+              </DropdownMenuLabel>
+            ) : null}
+            {result.notifications.length === 0 ? (
+              <DropdownMenuLabel className="text-muted-foreground font-normal">目前沒有通知</DropdownMenuLabel>
+            ) : (
+              result.notifications.map((notification) => (
+                <DropdownMenuItem
+                  key={notification.id}
+                  className="block rounded-md px-1.5 py-2"
+                  disabled={isPending}
+                  onSelect={(event) => handleNotificationClick(notification, event)}
+                >
+                  <span className="flex flex-col gap-1">
+                    <span className="flex w-full items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "size-1.5 shrink-0 rounded-full",
+                            notification.isRead ? "bg-transparent" : "bg-primary",
+                          )}
+                        />
+                        <span className="min-w-0 truncate font-medium">
+                          {NOTIFICATION_LABELS[notification.eventType]}
+                          {notification.ticket ? ` #${notification.ticketId.slice(0, 8)}` : ""}
+                        </span>
+                      </span>
+                      <span className="text-muted-foreground block shrink-0 font-mono text-xs">
+                        {formatShortDateTime(notification.createdAt)}
                       </span>
                     </span>
-                    <span className="text-muted-foreground block shrink-0 font-mono text-xs">
-                      {formatShortDateTime(notification.createdAt)}
-                    </span>
+                    {notification.ticket ? (
+                      <span className="text-muted-foreground block text-xs">
+                        {notification.ticket.category}・
+                        {notification.ticket.space
+                          ? `${notification.ticket.building} - ${notification.ticket.space}`
+                          : notification.ticket.building}
+                      </span>
+                    ) : null}
                   </span>
                   {notification.ticket ? (
-                    <span className="text-muted-foreground block text-xs">
-                      {notification.ticket.category}・
-                      {notification.ticket.space
-                        ? `${notification.ticket.building} - ${notification.ticket.space}`
-                        : notification.ticket.building}
+                    <span className="text-muted-foreground mt-1 line-clamp-2 block w-full text-xs leading-relaxed">
+                      {notification.ticket.description}
                     </span>
                   ) : null}
-                </span>
-                {notification.ticket ? (
-                  <span className="text-muted-foreground mt-1 line-clamp-2 block w-full text-xs leading-relaxed">
-                    {notification.ticket.description}
-                  </span>
-                ) : null}
-              </DropdownMenuItem>
-            ))
-          )}
+                </DropdownMenuItem>
+              ))
+            )}
+          </ScrollArea>
         </DropdownMenuContent>
       </DropdownMenu>
     </div>
