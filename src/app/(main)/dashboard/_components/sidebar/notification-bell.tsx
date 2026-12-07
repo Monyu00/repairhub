@@ -111,19 +111,38 @@ export function NotificationBell({ result }: NotificationBellProps) {
                 disabled={isPending}
                 onSelect={(event) => handleNotificationClick(notification, event)}
               >
-                <span className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      notification.isRead ? "bg-transparent" : "bg-primary",
-                    )}
-                  />
-                  <span className="min-w-0 flex-1 font-medium">{NOTIFICATION_LABELS[notification.eventType]}</span>
+                <span className="flex w-full items-start justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "size-1.5 shrink-0 rounded-full",
+                        notification.isRead ? "bg-transparent" : "bg-primary",
+                      )}
+                    />
+                    <span className="min-w-0">
+                      <span className="block font-medium">
+                        {NOTIFICATION_LABELS[notification.eventType]} #{notification.ticketId.slice(0, 8)}
+                      </span>
+                      {notification.ticket ? (
+                        <span className="text-muted-foreground block text-xs">
+                          {notification.ticket.category}・
+                          {notification.ticket.space
+                            ? `${notification.ticket.building} - ${notification.ticket.space}`
+                            : notification.ticket.building}
+                        </span>
+                      ) : null}
+                    </span>
+                  </span>
+                  <span className="text-muted-foreground mt-0.5 block shrink-0 font-mono text-xs">
+                    {formatShortDateTime(notification.createdAt)}
+                  </span>
                 </span>
-                <span className="text-muted-foreground mt-0.5 block font-mono text-xs">
-                  {formatShortDateTime(notification.createdAt)}
-                </span>
+                {notification.ticket ? (
+                  <span className="text-muted-foreground mt-1 line-clamp-2 block w-full text-xs leading-relaxed">
+                    {notification.ticket.description}
+                  </span>
+                ) : null}
               </DropdownMenuItem>
             ))
           )}

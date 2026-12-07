@@ -67,7 +67,10 @@ function createAdapter({
     },
   };
 
-  return { adapter: adapter as unknown as NotificationReadAdapter, queryCount: () => callCount };
+  return {
+    adapter: adapter as unknown as NotificationReadAdapter,
+    queryCount: () => callCount,
+  };
 }
 
 function createUpdateAdapter({ data, error = null }: UpdateResult) {
@@ -97,11 +100,12 @@ const notificationExpectation = (eventType: string) => ({
   eventType,
   isRead: false,
   createdAt: "2026-11-12T01:00:00.000Z",
+  ticket: null,
 });
 
 const userId = "00000000-0000-4000-8000-000000000001";
 
-test("getNotifications maps every supported event type and exact unread count", async () => {
+test("getNotifications maps ticket details, supported event types, and exact unread count", async () => {
   const eventTypes = [
     "new_ticket",
     "assigned",
@@ -115,13 +119,42 @@ test("getNotifications maps every supported event type and exact unread count", 
   ];
 
   for (const eventType of eventTypes) {
-    const { adapter } = createAdapter({ data: [notificationRow(eventType)], unreadCount: 7 });
+    const notificationData = {
+      ...notificationRow(eventType),
+      ticket: {
+        category: { name: "電機" },
+        building: { name: "南區大樓" },
+        space: { name: "E401" },
+        description: "Projector will not power on.",
+      },
+    };
+    const { adapter } = createAdapter({ data: [notificationData], unreadCount: 7 });
 
-    assert.deepEqual(await getNotifications(adapter, userId), {
-      notifications: [notificationExpectation(eventType)],
+    const result = await getNotifications(adapter, userId);
+    assert.deepEqual(result, {
+      notifications: [
+        {
+          ...notificationExpectation(eventType),
+          ticket: {
+            category: "電機",
+            building: "南區大樓",
+            space: "E401",
+            description: "Projector will not power on.",
+          },
+        },
+      ],
       unreadCount: 7,
     });
   }
+});
+
+test("getNotifications degrades gracefully when ticket details are missing", async () => {
+  const { adapter } = createAdapter({ data: [notificationRow("new_ticket")], unreadCount: 7 });
+
+  assert.deepEqual(await getNotifications(adapter, userId), {
+    notifications: [notificationExpectation("new_ticket")],
+    unreadCount: 7,
+  });
 });
 
 test("getNotifications fails closed for a malformed identity without querying", async () => {
