@@ -5,7 +5,7 @@ import type { Database } from "@/lib/supabase/database.types";
 
 import { getSlaExtensionCapability } from "./capabilities";
 
-export type SlaExtensionActor = { type: "admin" | "technician"; userId: string };
+export type SlaExtensionActor = { type: "admin" | "technician" | null; userId: string };
 
 export type SlaExtensionErrorCode = "UNAUTHORIZED" | "INVALID_PREVIOUS_STATUS" | "VALIDATION_FAILED" | "DATABASE_ERROR";
 

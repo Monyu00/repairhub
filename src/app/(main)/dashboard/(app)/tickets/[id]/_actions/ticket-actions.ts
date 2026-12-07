@@ -164,10 +164,6 @@ export async function setSlaExtension(
 ): Promise<{ success: boolean; error?: string }> {
   return safeAction(async () => {
     const user = await requireAuth();
-    if (user.role !== "admin" && user.role !== "technician") {
-      return { success: false, error: "僅管理者或負責技師可延長維修期限" };
-    }
-
     const result = await updateSlaExtension(user.supabase, {
       ticketId,
       actor: { type: user.role, userId: user.userId },
@@ -189,13 +185,9 @@ export async function setSlaExtension(
 export async function clearSlaExtension(ticketId: string): Promise<{ success: boolean; error?: string }> {
   return safeAction(async () => {
     const user = await requireAuth();
-    if (user.role !== "admin") {
-      return { success: false, error: "僅管理者可清除維修期限延長" };
-    }
-
     const result = await updateSlaExtension(user.supabase, {
       ticketId,
-      actor: { type: "admin", userId: user.userId },
+      actor: { type: user.role, userId: user.userId },
       operation: "clear",
     });
 
