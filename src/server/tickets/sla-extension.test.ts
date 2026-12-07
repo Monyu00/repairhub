@@ -96,6 +96,22 @@ test("setSlaExtension enforces assigned-Technician permission before RPC", async
   assert.equal(rpcCalls.length, 0);
 });
 
+test("setSlaExtension denies authenticated users without a privileged role before RPC", async () => {
+  const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
+  const actor: SlaExtensionActor = { type: null, userId: "user-1" };
+
+  const result = await updateSlaExtension(createRpcSupabase(rpcCalls), {
+    ticketId: "ticket-1",
+    actor,
+    operation: "set",
+    deadline: "2026-12-20",
+    reason: "等待零件",
+  });
+
+  assert.deepEqual(result, { success: false, error: "僅管理者或負責技師可延長維修期限", code: "UNAUTHORIZED" });
+  assert.equal(rpcCalls.length, 0);
+});
+
 test("setSlaExtension sends date, reason, and latest-wins contract to the atomic RPC", async () => {
   const rpcCalls: Array<{ name: string; args: Record<string, unknown> }> = [];
   const supabase = createRpcSupabase(rpcCalls);
