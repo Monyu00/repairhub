@@ -3,7 +3,7 @@
 import { useCallback, useMemo } from "react";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { flexRender, useTable } from "@tanstack/react-table";
 import { ArrowUpDown, ChevronLeftIcon, ChevronRightIcon, ClipboardX } from "lucide-react";
@@ -11,13 +11,14 @@ import { ArrowUpDown, ChevronLeftIcon, ChevronRightIcon, ClipboardX } from "luci
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import { getTicketColumns, ticketTableFeatures } from "./ticket-columns";
 import { TicketFilterBar } from "./ticket-filter-bar";
 import { TicketMobileCard } from "./ticket-mobile-card";
 import type { FilterOptions, TicketRow } from "./ticket-types";
-import { toggleTicketSortParam } from "./ticket-url-state";
+import { TICKET_PAGE_SIZE_OPTIONS, toggleTicketSortParam } from "./ticket-url-state";
 
 interface TicketsDataTableProps {
   tickets: TicketRow[];
@@ -37,6 +38,7 @@ export function TicketsDataTable({
   canViewReporter,
 }: TicketsDataTableProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const columns = useMemo(() => getTicketColumns(canViewReporter), [canViewReporter]);
 
@@ -65,6 +67,21 @@ export function TicketsDataTable({
     },
     [pathname, searchParams],
   );
+
+  const createPageSizeUrl = (newPageSize: string) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (newPageSize !== "10") {
+      params.set("pageSize", newPageSize);
+    } else {
+      params.delete("pageSize");
+    }
+    params.delete("page");
+    return `${pathname}?${params.toString()}`;
+  };
+
+  const handlePageSizeChange = (newPageSize: string) => {
+    router.push(createPageSizeUrl(newPageSize));
+  };
 
   const renderAllTicketsView = () => (
     <div className="space-y-4">
@@ -147,10 +164,31 @@ export function TicketsDataTable({
 
           {/* Pagination & Count Info */}
           <div className="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
-            <div className="text-muted-foreground text-xs">
-              顯示第 <span className="text-foreground font-medium">{(currentPage - 1) * pageSize + 1}</span> 到{" "}
-              <span className="text-foreground font-medium">{Math.min(currentPage * pageSize, totalCount)}</span> 筆，共{" "}
-              <span className="text-foreground font-medium">{totalCount}</span> 筆報修單
+            <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-3 text-xs sm:justify-start">
+              <span>
+                顯示第 <strong className="text-foreground font-medium">{(currentPage - 1) * pageSize + 1}</strong> 到{" "}
+                <strong className="text-foreground font-medium">{Math.min(currentPage * pageSize, totalCount)}</strong>{" "}
+                筆，共 <strong className="text-foreground font-medium">{totalCount}</strong> 筆報修單
+              </span>
+
+              <div className="flex items-center gap-1.5">
+                <span>每頁</span>
+                <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
+                  <SelectTrigger aria-label="每頁顯示筆數" className="h-8 w-[72px] text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      {TICKET_PAGE_SIZE_OPTIONS.map((option) => (
+                        <SelectItem key={option} value={String(option)}>
+                          {option}
+                        </SelectItem>
+                      ))}
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+                <span>筆</span>
+              </div>
             </div>
 
             {totalPages > 1 && (

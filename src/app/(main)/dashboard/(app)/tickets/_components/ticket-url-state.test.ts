@@ -1,6 +1,14 @@
-import { parseTicketSortParam, toggleTicketSortParam } from "./ticket-url-state";
+import { parseTicketPageSizeParam, parseTicketSortParam, toggleTicketSortParam } from "./ticket-url-state";
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, test } from "node:test";
+
+test("Ticket management URL accepts supported page sizes and falls back to 10", () => {
+  assert.equal(parseTicketPageSizeParam(undefined), 10);
+  assert.equal(parseTicketPageSizeParam("15"), 15);
+  assert.equal(parseTicketPageSizeParam("20"), 20);
+  assert.equal(parseTicketPageSizeParam("50"), 50);
+  assert.equal(parseTicketPageSizeParam("7"), 10);
+});
 
 describe("parseTicketSortParam", () => {
   it("defaults to newest created_at when the param is missing", () => {

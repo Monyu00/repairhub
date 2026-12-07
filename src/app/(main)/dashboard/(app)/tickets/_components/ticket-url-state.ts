@@ -5,6 +5,14 @@ export interface TicketSort {
   ascending: boolean;
 }
 
+export const TICKET_PAGE_SIZE_OPTIONS = [10, 15, 20, 50] as const;
+export type TicketPageSize = (typeof TICKET_PAGE_SIZE_OPTIONS)[number];
+
+export function parseTicketPageSizeParam(raw: string | undefined): TicketPageSize {
+  const value = Number.parseInt(raw ?? "", 10);
+  return (TICKET_PAGE_SIZE_OPTIONS as readonly number[]).includes(value) ? (value as TicketPageSize) : 10;
+}
+
 export function parseTicketSortParam(raw: string | undefined): TicketSort {
   if (raw === "created_at_asc") {
     return { field: "created_at", ascending: true };

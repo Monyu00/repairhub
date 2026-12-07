@@ -7,7 +7,7 @@ import { getSession } from "@/server/auth/session";
 import { queryTickets } from "@/server/tickets/query";
 
 import type { FilterOptions, TicketStatus } from "./_components/ticket-types";
-import { parseTicketSortParam } from "./_components/ticket-url-state";
+import { parseTicketPageSizeParam, parseTicketSortParam } from "./_components/ticket-url-state";
 import { TicketsDataTable } from "./_components/tickets-data-table";
 import { TicketsLoadingSkeleton } from "./_components/tickets-loading-skeleton";
 
@@ -25,15 +25,15 @@ interface PageProps {
     from?: string;
     to?: string;
     page?: string;
+    pageSize?: string;
     sort?: string;
   }>;
 }
 
-const PAGE_SIZE = 10;
-
 export default async function Page({ searchParams }: PageProps) {
   const params = await searchParams;
   const page = Math.max(1, Number.parseInt(params.page ?? "1", 10) || 1);
+  const pageSize = parseTicketPageSizeParam(params.pageSize);
 
   const search = params.q?.trim() || undefined;
   const statusArray = params.status ? (params.status.split(",").filter(Boolean) as TicketStatus[]) : [];
@@ -62,7 +62,7 @@ export default async function Page({ searchParams }: PageProps) {
     fromDate,
     toDate,
     page,
-    pageSize: PAGE_SIZE,
+    pageSize,
     sort: { field: sort.field, ascending: sort.ascending },
     viewerContext: {
       role: userRole,
@@ -98,7 +98,7 @@ export default async function Page({ searchParams }: PageProps) {
           tickets={tickets}
           totalCount={totalCount}
           currentPage={page}
-          pageSize={PAGE_SIZE}
+          pageSize={pageSize}
           filterOptions={filterOptions}
           canViewReporter={canViewReporter}
         />
