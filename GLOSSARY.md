@@ -200,6 +200,10 @@ _Avoid_: Unassign, reset, withdraw
 An unresolved **Ticket** whose current **Pending** or **In Progress** state has exceeded its allowed repair window; three days for Pending and seven days for In Progress.
 _Avoid_: Late ticket, SLA violation, overdue status
 
+**Overdue Ticket Projection** (逾期報修單投影):
+The derived read model of an unresolved Ticket's overdue timing and SLA Extension facts. Public viewers receive neither.
+_Avoid_: Overdue calculation, overdue query, SLA status
+
 **SLA Extension** (維修期限延長):
 A reason-based adjustment that replaces an open Ticket's allowed repair window. The assigned **Technician** or an **Admin** may set it; only an Admin may clear it.
 _Avoid_: Delay, pause, exemption
