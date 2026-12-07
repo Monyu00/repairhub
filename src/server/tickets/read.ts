@@ -6,6 +6,7 @@ import {
   type QueryTicketsOptions,
   type QueryTicketsResult,
   queryTickets,
+  type TicketRecord,
   type ViewerContext,
 } from "@/server/tickets/query";
 
@@ -127,6 +128,48 @@ export async function getTechnicianQueueTickets(
   });
 
   return { ...result, subscribedCategoryIds };
+}
+
+export async function getTechnicianQueueTicketEligibility(
+  adapter: TicketReadAdapter,
+  ticketId: string,
+  options: TechnicianQueueOptions,
+): Promise<TicketRecord | null> {
+  const { viewerContext } = options;
+  if (
+    !UUID_PATTERN.test(ticketId) ||
+    viewerContext.role !== "technician" ||
+    !viewerContext.userId ||
+    !UUID_PATTERN.test(viewerContext.userId)
+  ) {
+    return null;
+  }
+
+  const { data, error } = await adapter
+    .from("technician_categories")
+    .select("category_id")
+    .eq("technician_id", viewerContext.userId);
+
+  if (error) {
+    console.error("getTechnicianQueueTicketEligibility category error:", error);
+    return null;
+  }
+
+  const subscribedCategoryIds = (data ?? []).map((row) => row.category_id);
+  if (subscribedCategoryIds.length === 0) {
+    return null;
+  }
+
+  const result = await queryTickets(adapter, {
+    id: ticketId,
+    status: "pending",
+    categoryId: subscribedCategoryIds,
+    page: 1,
+    pageSize: 1,
+    viewerContext,
+  });
+
+  return result.tickets[0] ?? null;
 }
 
 export async function getAssignableTechnicians(adapter: TicketReadAdapter): Promise<AssignableTechniciansResult> {
