@@ -247,8 +247,8 @@ BEGIN
   WHERE ticket_id = ticket_id
     AND event_type = 'ticket_sla_extended';
 
-  IF notification_count <> 2 THEN
-    RAISE EXCEPTION 'Expected an Admin extension not to create a Notice, found %.', notification_count;
+  IF notification_count <> 3 THEN
+    RAISE EXCEPTION 'Expected an Admin extension to create the eligible Admin Notice, found %.', notification_count;
   END IF;
 
   SELECT count(*) INTO delivery_count
@@ -256,8 +256,8 @@ BEGIN
   WHERE ticket_id = ticket_id
     AND event_type = 'ticket_sla_extended';
 
-  IF delivery_count <> 4 THEN
-    RAISE EXCEPTION 'Expected an Admin extension not to enqueue a Delivery, found %.', delivery_count;
+  IF delivery_count <> 6 THEN
+    RAISE EXCEPTION 'Expected an Admin extension to enqueue eligible Deliveries, found %.', delivery_count;
   END IF;
 
   PERFORM public.set_ticket_sla_extension(
