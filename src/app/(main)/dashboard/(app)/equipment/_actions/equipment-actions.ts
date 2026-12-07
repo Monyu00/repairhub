@@ -5,7 +5,11 @@ import { revalidatePath } from "next/cache";
 import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import type { Database } from "@/lib/supabase/database.types";
 import { requireAdmin, safeAction } from "@/server/auth";
-import type { TicketSlaExtension } from "@/server/tickets/query";
+import {
+  getOverdueTicketProjection,
+  TICKET_OVERDUE_STATE_SELECT_FIELDS,
+  type TicketSlaExtension,
+} from "@/server/tickets/overdue-projection";
 
 export type TicketStatus = Database["public"]["Enums"]["ticket_status"];
 
@@ -53,30 +57,6 @@ export interface EquipmentTicketHistoryItem {
   slaExtension: TicketSlaExtension | null;
 }
 
-function toTicketOverdueState(raw: unknown): {
-  statusEnteredAt: string | null;
-  slaExtension: TicketSlaExtension | null;
-} {
-  const value = (Array.isArray(raw) ? raw[0] : raw) as Record<string, unknown> | undefined;
-  const deadline = value?.sla_extension_deadline;
-  const reason = value?.sla_extension_reason;
-  const handler = value?.sla_extension_handler;
-  const updatedAt = value?.sla_extension_updated_at;
-
-  return {
-    statusEnteredAt: value?.status_entered_at ? String(value.status_entered_at) : null,
-    slaExtension:
-      deadline && reason && handler && updatedAt
-        ? {
-            deadline: String(deadline),
-            reason: String(reason),
-            handlerName: String(handler),
-            updatedAt: String(updatedAt),
-          }
-        : null,
-  };
-}
-
 export async function fetchEquipmentList(): Promise<{
   success: boolean;
   error?: string;
@@ -96,13 +76,7 @@ export async function fetchEquipmentList(): Promise<{
       updated_at,
       tickets!left(
         status,
-        overdue_state:ticket_overdue_state(
-          status_entered_at,
-          sla_extension_deadline,
-          sla_extension_reason,
-          sla_extension_handler,
-          sla_extension_updated_at
-        )
+        ${TICKET_OVERDUE_STATE_SELECT_FIELDS}
       ),
       space:spaces(
         id,
@@ -140,7 +114,9 @@ export async function fetchEquipmentList(): Promise<{
       const currentTicket =
         activeTickets.find(({ status }) => status === "in_progress") ??
         activeTickets.find(({ status }) => status === "pending");
-      const overdueState = currentTicket ? toTicketOverdueState(currentTicket.overdue_state) : null;
+      const overdue = currentTicket
+        ? getOverdueTicketProjection(currentTicket.overdue_state, currentTicket.status, true)
+        : null;
 
       let buildingData = { id: "", name: "未知地點", code: "" };
       if (spaceData.building) {
@@ -163,8 +139,8 @@ export async function fetchEquipmentList(): Promise<{
         current_repair_overdue_days: currentTicket
           ? getTicketOverdueDays({
               status: currentTicket.status,
-              statusEnteredAt: overdueState?.statusEnteredAt ?? null,
-              slaExtension: overdueState?.slaExtension ?? null,
+              statusEnteredAt: overdue?.statusEnteredAt ?? null,
+              slaExtension: overdue?.slaExtension ?? null,
             })
           : null,
         space: {
@@ -318,13 +294,7 @@ export async function fetchEquipmentTickets(equipmentId: string): Promise<{
         description,
         created_at,
         reporter_email,
-        overdue_state:ticket_overdue_state(
-          status_entered_at,
-          sla_extension_deadline,
-          sla_extension_reason,
-          sla_extension_handler,
-          sla_extension_updated_at
-        )
+        ${TICKET_OVERDUE_STATE_SELECT_FIELDS}
       `,
       )
       .eq("equipment_id", equipmentId)
@@ -339,11 +309,10 @@ export async function fetchEquipmentTickets(equipmentId: string): Promise<{
       success: true,
       tickets: ((tickets ?? []) as Array<Record<string, unknown>>).map((ticket) => ({
         id: String(ticket.id ?? ""),
-        status: ticket.status as TicketStatus,
         description: String(ticket.description ?? ""),
         created_at: String(ticket.created_at ?? ""),
         reporter_email: String(ticket.reporter_email ?? ""),
-        ...toTicketOverdueState(ticket.overdue_state),
+        ...getOverdueTicketProjection(ticket.overdue_state, ticket.status as TicketStatus, true),
       })),
     };
   });

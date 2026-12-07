@@ -49,6 +49,19 @@ test("Overdue Ticket Projection exposes no SLA Extension when required data is e
   }
 });
 
+test("Overdue Ticket Projection normalizes Equipment relation facts and fails closed", () => {
+  assert.deepEqual(getOverdueTicketProjection([completeState], status, true), {
+    status,
+    statusEnteredAt: completeState.status_entered_at,
+    slaExtension: expectedExtension,
+  });
+  assert.deepEqual(getOverdueTicketProjection([{ ...completeState, sla_extension_reason: " " }], status, true), {
+    status,
+    statusEnteredAt: completeState.status_entered_at,
+    slaExtension: null,
+  });
+});
+
 test("Overdue Ticket Projection redacts unprivileged facts and fails closed on malformed state", () => {
   assert.deepEqual(getOverdueTicketProjection(completeState, status, false), {
     status,
