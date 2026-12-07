@@ -107,37 +107,37 @@ export function NotificationBell({ result }: NotificationBellProps) {
             result.notifications.map((notification) => (
               <DropdownMenuItem
                 key={notification.id}
-                className="rounded-md px-1.5 py-2"
+                className="block rounded-md px-1.5 py-2"
                 disabled={isPending}
                 onSelect={(event) => handleNotificationClick(notification, event)}
               >
-                <span className="flex w-full items-start justify-between gap-2">
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        "size-1.5 shrink-0 rounded-full",
-                        notification.isRead ? "bg-transparent" : "bg-primary",
-                      )}
-                    />
-                    <span className="min-w-0">
-                      <span className="block font-medium">
+                <span className="flex flex-col gap-1">
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "size-1.5 shrink-0 rounded-full",
+                          notification.isRead ? "bg-transparent" : "bg-primary",
+                        )}
+                      />
+                      <span className="min-w-0 truncate font-medium">
                         {NOTIFICATION_LABELS[notification.eventType]}
                         {notification.ticket ? ` #${notification.ticketId.slice(0, 8)}` : ""}
                       </span>
-                      {notification.ticket ? (
-                        <span className="text-muted-foreground block text-xs">
-                          {notification.ticket.category}・
-                          {notification.ticket.space
-                            ? `${notification.ticket.building} - ${notification.ticket.space}`
-                            : notification.ticket.building}
-                        </span>
-                      ) : null}
+                    </span>
+                    <span className="text-muted-foreground block shrink-0 font-mono text-xs">
+                      {formatShortDateTime(notification.createdAt)}
                     </span>
                   </span>
-                  <span className="text-muted-foreground mt-0.5 block shrink-0 font-mono text-xs">
-                    {formatShortDateTime(notification.createdAt)}
-                  </span>
+                  {notification.ticket ? (
+                    <span className="text-muted-foreground block text-xs">
+                      {notification.ticket.category}・
+                      {notification.ticket.space
+                        ? `${notification.ticket.building} - ${notification.ticket.space}`
+                        : notification.ticket.building}
+                    </span>
+                  ) : null}
                 </span>
                 {notification.ticket ? (
                   <span className="text-muted-foreground mt-1 line-clamp-2 block w-full text-xs leading-relaxed">
