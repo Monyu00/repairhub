@@ -4,6 +4,12 @@ import type { Database } from "@/lib/supabase/database.types";
 import type { UserRole } from "@/lib/users/projection";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
 
+import {
+  getOverdueTicketProjection,
+  TICKET_OVERDUE_STATE_SELECT_FIELDS,
+  type TicketSlaExtension,
+} from "./overdue-projection";
+
 export interface TicketCategory {
   id: string;
   name: string;
@@ -28,12 +34,7 @@ export interface TicketTechnician {
   displayName: string;
 }
 
-export interface TicketSlaExtension {
-  deadline: string;
-  reason: string;
-  handlerName: string;
-  updatedAt: string;
-}
+export type { TicketSlaExtension } from "./overdue-projection";
 
 export interface TicketRecord {
   id: string;
@@ -192,16 +193,11 @@ export function normalizeTicketRow(raw: unknown, viewer: ViewerContext): TicketR
   const rawReporterDepartment = (t.reporter_department as string | null) ?? null;
   const rawReporterEmail = (t.reporter_email as string | null) ?? null;
   const rawReporterPhone = (t.reporter_phone as string | null) ?? null;
-  const stateRaw = Array.isArray(t.overdue_state) ? t.overdue_state[0] : t.overdue_state;
-  const state = (stateRaw ?? {}) as RawRecord;
-  const deadline = (state.sla_extension_deadline as string | null) ?? null;
-  const reason = (state.sla_extension_reason as string | null) ?? null;
-  const handlerName = (state.sla_extension_handler as string | null) ?? null;
-  const slaUpdatedAt = (state.sla_extension_updated_at as string | null) ?? null;
+  const overdue = getOverdueTicketProjection(t.overdue_state, (t.status ?? "pending") as TicketStatus, isPrivileged);
 
   return {
     id: String(t.id ?? ""),
-    status: (t.status ?? "pending") as TicketStatus,
+    status: overdue.status,
     categoryId: String(t.category_id ?? category.id),
     category,
     buildingId: building.id,
@@ -223,11 +219,8 @@ export function normalizeTicketRow(raw: unknown, viewer: ViewerContext): TicketR
     notesCount: normalizeNotesCount(t.ticket_notes),
     createdAt: String(t.created_at ?? ""),
     updatedAt: String(t.updated_at ?? ""),
-    statusEnteredAt: isPrivileged ? String(state.status_entered_at ?? "") || null : null,
-    slaExtension:
-      isPrivileged && deadline && reason && handlerName && slaUpdatedAt
-        ? { deadline, reason, handlerName, updatedAt: slaUpdatedAt }
-        : null,
+    statusEnteredAt: overdue.statusEnteredAt,
+    slaExtension: overdue.slaExtension,
   };
 }
 
@@ -286,15 +279,6 @@ export async function queryTickets(
     return { tickets: [], totalCount: 0 };
   }
 
-  const staffOverdueFields = `
-    overdue_state:ticket_overdue_state(
-      status_entered_at,
-      sla_extension_deadline,
-      sla_extension_reason,
-      sla_extension_handler,
-      sla_extension_updated_at
-    )`;
-
   const selectQuery = `
     id,
     status,
@@ -326,7 +310,7 @@ export async function queryTickets(
     assigned_technician:profiles!tickets_assigned_to_fkey(
       id,
       display_name
-    )${viewerContext.role === "admin" || viewerContext.role === "technician" ? `,${staffOverdueFields}` : ""}
+    )${viewerContext.role === "admin" || viewerContext.role === "technician" ? `,${TICKET_OVERDUE_STATE_SELECT_FIELDS}` : ""}
   `;
 
   let query = supabase.from("tickets").select(selectQuery, { count: "exact" });

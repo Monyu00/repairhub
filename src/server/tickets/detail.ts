@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
 
+import { TICKET_OVERDUE_STATE_SELECT_FIELDS } from "./overdue-projection";
 import { normalizeTicketRow, type TicketRecord, type ViewerContext } from "./query";
 
 export interface TicketPhoto {
@@ -83,14 +84,6 @@ export async function getTicketDetail(
   ticketId: string,
   viewer: ViewerContext,
 ): Promise<TicketDetail | null> {
-  const overdueStateFields = `
-        overdue_state:ticket_overdue_state(
-          status_entered_at,
-          sla_extension_deadline,
-          sla_extension_reason,
-          sla_extension_handler,
-          sla_extension_updated_at
-        )`;
   const [ticketRes, photosRes, notesRes] = await Promise.all([
     supabase
       .from("tickets")
@@ -125,7 +118,7 @@ export async function getTicketDetail(
         assigned_technician:profiles!tickets_assigned_to_fkey(
           id,
           display_name
-        )${viewer.role === "admin" || viewer.role === "technician" ? `,${overdueStateFields}` : ""}
+        )${viewer.role === "admin" || viewer.role === "technician" ? `,${TICKET_OVERDUE_STATE_SELECT_FIELDS}` : ""}
       `,
       )
       .eq("id", ticketId)
