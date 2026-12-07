@@ -19,14 +19,17 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
 import { toast } from "sonner";
 
-import { fetchTechnicianQueue } from "@/app/(main)/dashboard/(app)/tickets/_actions/queue-actions";
+import {
+  fetchEligibleTechnicianQueueTicket,
+  fetchTechnicianQueue,
+} from "@/app/(main)/dashboard/(app)/tickets/_actions/queue-actions";
 import { claimTicket } from "@/app/(main)/dashboard/(app)/tickets/[id]/_actions/ticket-actions";
 import { ClaimConfirmDialog } from "@/components/tickets/claim-confirm-dialog";
 import { getTicketStatusPresentation } from "@/components/tickets/ticket-status";
 import { Spinner } from "@/components/ui/spinner";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { getTicketById, type TicketRecord } from "@/server/tickets/query";
+import type { TicketRecord } from "@/server/tickets/query";
 
 import { CompletionDialog } from "./completion-dialog";
 import { KanbanCard } from "./kanban-card";
@@ -75,17 +78,31 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const supabase = createClient();
+  const applyTicketChange = useCallback(async (ticketId: string, event: "INSERT" | "UPDATE") => {
+    const result = await fetchEligibleTechnicianQueueTicket(ticketId);
+    if (!result.success) {
+      console.error("Error fetching ticket eligibility:", result.error);
+      return;
+    }
 
-  const fetchSingleTicket = useCallback(
-    async (ticketId: string): Promise<TicketRecord | null> => {
-      return getTicketById(supabase, ticketId, {
-        role: canViewReporter ? "technician" : null,
-        userId,
-      });
-    },
-    [supabase, canViewReporter, userId],
-  );
+    const eligibleTicket = result.ticket;
+    if (!eligibleTicket) {
+      if (event === "UPDATE") {
+        setPendingTickets((prev) => prev.filter((t) => t.id !== ticketId));
+      }
+      return;
+    }
+
+    setPendingTickets((prev) => {
+      if (prev.some((t) => t.id === eligibleTicket.id)) return prev;
+      return [eligibleTicket, ...prev];
+    });
+    if (event === "UPDATE") {
+      setTickets((prev) => prev.filter((t) => t.id !== eligibleTicket.id));
+    }
+  }, []);
+
+  const supabase = createClient();
 
   useEffect(() => {
     let isMounted = true;
@@ -133,16 +150,8 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
           filter: "status=eq.pending",
         },
         async (payload) => {
-          const newRecord = payload.new as { id: string; category_id: string; status: string };
-          if (newRecord.status === "pending" && subscribedCategoryIds.includes(newRecord.category_id)) {
-            const fetched = await fetchSingleTicket(newRecord.id);
-            if (fetched && fetched.status === "pending") {
-              setPendingTickets((prev) => {
-                if (prev.some((t) => t.id === fetched.id)) return prev;
-                return [fetched, ...prev];
-              });
-            }
-          }
+          const newRecord = payload.new as { id: string };
+          await applyTicketChange(newRecord.id, "INSERT");
         },
       )
       .on(
@@ -152,22 +161,9 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
           schema: "public",
           table: "tickets",
         },
-        (payload) => {
-          const updatedRecord = payload.new as { id: string; status: string; category_id: string };
-          if (updatedRecord.status === "pending" && subscribedCategoryIds.includes(updatedRecord.category_id)) {
-            void (async () => {
-              const fetched = await fetchSingleTicket(updatedRecord.id);
-              if (fetched && fetched.status === "pending") {
-                setPendingTickets((prev) => {
-                  if (prev.some((t) => t.id === fetched.id)) return prev;
-                  return [fetched, ...prev];
-                });
-                setTickets((prev) => prev.filter((t) => t.id !== fetched.id));
-              }
-            })();
-          } else if (updatedRecord.status !== "pending") {
-            setPendingTickets((prev) => prev.filter((t) => t.id !== updatedRecord.id));
-          }
+        async (payload) => {
+          const updatedRecord = payload.new as { id: string };
+          await applyTicketChange(updatedRecord.id, "UPDATE");
         },
       )
       .subscribe();
@@ -175,7 +171,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [userId, subscribedCategoryIds, supabase, fetchSingleTicket]);
+  }, [applyTicketChange, userId, subscribedCategoryIds, supabase]);
 
   const filteredTickets = useMemo(() => {
     const all = [...pendingTickets, ...tickets];

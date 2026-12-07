@@ -74,6 +74,10 @@ _Avoid_: Repair history, latest repair, warranty status
 A classification for repair requests (e.g., plumbing, electrical, HVAC). Stored in the database and manageable by admins. Technicians subscribe to categories they handle.
 _Avoid_: Type, kind, tag
 
+**Technician Queue** (維修人員待處理佇列):
+The read model of Pending Tickets in Categories a Technician subscribes to; it is the source of the Kanban Board's Pending column.
+_Avoid_: Pending list, work queue, realtime queue
+
 **Technician Category** (負責報修類別):
 A Category that a Technician declares as part of their repair focus. Admins can see it when assigning, but may still assign outside it.
 _Avoid_: Subscription, authorization, permission

@@ -1,13 +1,17 @@
 import {
   getAssignableTechnicians,
+  getEligibleTechnicianQueueTicket,
   getMyTickets,
   getPublicTickets,
   getRepairRecords,
   getTechnicianQueueTickets,
+  type TechnicianQueueOptions,
   type TicketReadAdapter,
 } from "./read";
 import assert from "node:assert/strict";
 import test from "node:test";
+
+type QueueEligibilityResult = Awaited<ReturnType<typeof getEligibleTechnicianQueueTicket>>;
 
 type CapturedOperation = {
   method: string;
@@ -375,6 +379,200 @@ test("getTechnicianQueueTickets applies pending status, subscribed categories, d
   assert.deepEqual(result.subscribedCategoryIds, categoryIds);
   assert.equal(result.totalCount, 1);
   assert.equal(result.tickets[0]?.reporterEmail, "reporter@example.com");
+});
+
+test("getEligibleTechnicianQueueTicket returns exact queue semantics and fails closed", async () => {
+  const technicianId = "00000000-0000-4000-8000-000000000001";
+  const ticketId = "00000000-0000-4000-8000-000000000004";
+  const categoryId = "00000000-0000-4000-8000-000000000002";
+  const technicianViewer: TechnicianQueueOptions["viewerContext"] = {
+    role: "technician",
+    userId: technicianId,
+    email: "technician@example.com",
+  };
+  const eligibleRow = {
+    id: ticketId,
+    status: "pending",
+    category_id: categoryId,
+    category: { id: categoryId, name: "水電" },
+    building_id: "00000000-0000-4000-8000-000000000003",
+    building: {
+      id: "00000000-0000-4000-8000-000000000003",
+      name: "大樓",
+      code: "B1",
+    },
+    description: "description",
+    reporter_email: "reporter@example.com",
+    ticket_notes: [{ count: 2 }],
+    created_at: "2026-01-01T00:00:00.000Z",
+    updated_at: "2026-01-01T00:00:00.000Z",
+  };
+  const eligibleTicket: NonNullable<QueueEligibilityResult> = {
+    id: ticketId,
+    status: "pending",
+    categoryId,
+    category: { id: categoryId, name: "水電" },
+    buildingId: "00000000-0000-4000-8000-000000000003",
+    building: {
+      id: "00000000-0000-4000-8000-000000000003",
+      name: "大樓",
+      code: "B1",
+    },
+    spaceId: null,
+    space: null,
+    description: "description",
+    equipmentId: null,
+    equipmentName: null,
+    reporterName: null,
+    reporterDepartment: null,
+    reporterEmail: "reporter@example.com",
+    reporterPhone: null,
+    assignedTo: null,
+    assignedTechnician: null,
+    technicianName: null,
+    rating: null,
+    ratedAt: null,
+    notesCount: 2,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+    statusEnteredAt: null,
+    slaExtension: null,
+  };
+  const cases: Array<{
+    name: string;
+    setup: () => ReturnType<typeof createTechnicianQueueAdapter>;
+    ticketId?: string;
+    viewerContext?: TechnicianQueueOptions["viewerContext"];
+    expected: QueueEligibilityResult;
+    expectedOperations: number;
+    expectedFilters?: unknown[];
+  }> = [
+    {
+      name: "returns an eligible pending ticket",
+      setup: () =>
+        createTechnicianQueueAdapter({
+          categoryIds: [categoryId],
+          data: [eligibleRow],
+        }),
+      expected: eligibleTicket,
+      expectedOperations: 9,
+      expectedFilters: [
+        ["id", ticketId],
+        ["status", "pending"],
+        ["category_id", [categoryId]],
+      ],
+    },
+    {
+      name: "returns null for a non-pending ticket",
+      setup: () => createTechnicianQueueAdapter({ categoryIds: [categoryId], data: [] }),
+      expected: null,
+      expectedOperations: 9,
+    },
+    {
+      name: "returns null for a ticket outside the technician's categories",
+      setup: () => createTechnicianQueueAdapter({ categoryIds: [categoryId], data: [] }),
+      expected: null,
+      expectedOperations: 9,
+      expectedFilters: [
+        ["id", ticketId],
+        ["status", "pending"],
+        ["category_id", [categoryId]],
+      ],
+    },
+    {
+      name: "returns null for empty subscriptions",
+      setup: () => createTechnicianQueueAdapter(),
+      expected: null,
+      expectedOperations: 2,
+    },
+    {
+      name: "returns null for a malformed ticket ID",
+      setup: () => createTechnicianQueueAdapter({ categoryIds: [categoryId], data: [eligibleRow] }),
+      ticketId: "not-a-ticket",
+      expected: null,
+      expectedOperations: 0,
+    },
+    {
+      name: "returns null for a missing ticket ID",
+      setup: () => createTechnicianQueueAdapter({ categoryIds: [categoryId], data: [eligibleRow] }),
+      ticketId: "",
+      expected: null,
+      expectedOperations: 0,
+    },
+    {
+      name: "returns null for a malformed technician identity",
+      setup: () => createTechnicianQueueAdapter({ categoryIds: [categoryId], data: [eligibleRow] }),
+      viewerContext: { role: "technician", userId: "not-a-technician" },
+      expected: null,
+      expectedOperations: 0,
+    },
+    {
+      name: "returns null for a missing technician identity",
+      setup: () => createTechnicianQueueAdapter({ categoryIds: [categoryId], data: [eligibleRow] }),
+      viewerContext: { role: "technician" },
+      expected: null,
+      expectedOperations: 0,
+    },
+    {
+      name: "returns null for a non-technician viewer",
+      setup: () => createTechnicianQueueAdapter({ categoryIds: [categoryId], data: [eligibleRow] }),
+      viewerContext: { role: "admin", userId: technicianId },
+      expected: null,
+      expectedOperations: 0,
+    },
+    {
+      name: "returns null when subscriptions cannot be read",
+      setup: () => createTechnicianQueueAdapter({ categoryError: { message: "read failed" } }),
+      expected: null,
+      expectedOperations: 2,
+    },
+    {
+      name: "returns null when the ticket cannot be read",
+      setup: () =>
+        createTechnicianQueueAdapter({
+          categoryIds: [categoryId],
+          data: [eligibleRow],
+          error: { message: "read failed" },
+        }),
+      expected: null,
+      expectedOperations: 9,
+    },
+  ];
+
+  const originalConsoleError = console.error;
+  console.error = () => undefined;
+
+  try {
+    for (const {
+      name,
+      setup,
+      ticketId: caseTicketId,
+      viewerContext,
+      expected,
+      expectedOperations,
+      expectedFilters,
+    } of cases) {
+      const { adapter, operations } = setup();
+      const result = await getEligibleTechnicianQueueTicket(adapter, caseTicketId ?? ticketId, {
+        viewerContext: viewerContext ?? technicianViewer,
+      });
+
+      assert.deepEqual(result, expected, name);
+      assert.equal(operations.length, expectedOperations, name);
+      if (expectedFilters) {
+        assert.deepEqual(
+          operations
+            .slice(2)
+            .filter(({ method }) => method === "eq" || method === "in")
+            .map(({ args }) => args),
+          expectedFilters,
+          name,
+        );
+      }
+    }
+  } finally {
+    console.error = originalConsoleError;
+  }
 });
 
 test("getAssignableTechnicians returns active technicians with their responsible categories", async () => {
