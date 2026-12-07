@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 
-import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import type { Database } from "@/lib/supabase/database.types";
 import { requireAdmin, safeAction } from "@/server/auth";
 import {
@@ -10,6 +9,8 @@ import {
   TICKET_OVERDUE_STATE_SELECT_FIELDS,
   type TicketSlaExtension,
 } from "@/server/tickets/overdue-projection";
+
+import { getCurrentRepairOverdue } from "./equipment-overdue";
 
 export type TicketStatus = Database["public"]["Enums"]["ticket_status"];
 
@@ -114,9 +115,7 @@ export async function fetchEquipmentList(): Promise<{
       const currentTicket =
         activeTickets.find(({ status }) => status === "in_progress") ??
         activeTickets.find(({ status }) => status === "pending");
-      const overdue = currentTicket
-        ? getOverdueTicketProjection(currentTicket.overdue_state, currentTicket.status, true)
-        : null;
+      const currentRepairOverdue = getCurrentRepairOverdue(currentTicket);
 
       let buildingData = { id: "", name: "未知地點", code: "" };
       if (spaceData.building) {
@@ -135,14 +134,8 @@ export async function fetchEquipmentList(): Promise<{
         warranty_expiry: item.warranty_expiry ? String(item.warranty_expiry) : null,
         created_at: String(item.created_at ?? ""),
         updated_at: String(item.updated_at ?? ""),
-        current_repair_status: currentTicket?.status ?? null,
-        current_repair_overdue_days: currentTicket
-          ? getTicketOverdueDays({
-              status: currentTicket.status,
-              statusEnteredAt: overdue?.statusEnteredAt ?? null,
-              slaExtension: overdue?.slaExtension ?? null,
-            })
-          : null,
+        current_repair_status: currentRepairOverdue?.status ?? null,
+        current_repair_overdue_days: currentRepairOverdue?.overdueDays ?? null,
         space: {
           id: String(spaceData.id ?? ""),
           name: String(spaceData.name ?? "未知空間"),

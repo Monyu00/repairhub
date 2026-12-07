@@ -1,6 +1,6 @@
 import type { TicketStatus } from "@/server/tickets/lifecycle";
 
-import { getOverdueTicketProjection } from "./overdue-projection";
+import { getOverdueTicketProjection, isPrivilegedTicketViewer } from "./overdue-projection";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -83,4 +83,10 @@ test("Overdue Ticket Projection redacts unprivileged facts and fails closed on m
     statusEnteredAt: null,
     slaExtension: null,
   });
+});
+
+test("Overdue Ticket Projection treats only Admin and Technician as privileged viewers", () => {
+  assert.equal(isPrivilegedTicketViewer({ role: "admin" }), true);
+  assert.equal(isPrivilegedTicketViewer({ role: "technician" }), true);
+  assert.equal(isPrivilegedTicketViewer({ role: null }), false);
 });

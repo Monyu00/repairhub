@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
 
-import { TICKET_OVERDUE_STATE_SELECT_FIELDS } from "./overdue-projection";
+import { isPrivilegedTicketViewer, TICKET_OVERDUE_STATE_SELECT_FIELDS } from "./overdue-projection";
 import { normalizeTicketRow, type TicketRecord, type ViewerContext } from "./query";
 
 export interface TicketPhoto {
@@ -118,7 +118,7 @@ export async function getTicketDetail(
         assigned_technician:profiles!tickets_assigned_to_fkey(
           id,
           display_name
-        )${viewer.role === "admin" || viewer.role === "technician" ? `,${TICKET_OVERDUE_STATE_SELECT_FIELDS}` : ""}
+        )${isPrivilegedTicketViewer(viewer) ? `,${TICKET_OVERDUE_STATE_SELECT_FIELDS}` : ""}
       `,
       )
       .eq("id", ticketId)
@@ -173,7 +173,7 @@ export async function getTicketDetail(
       phase: photo.phase,
     };
   });
-  const canViewAuthor = viewer.role === "admin" || viewer.role === "technician";
+  const canViewAuthor = isPrivilegedTicketViewer(viewer);
   const notes = ((notesRes.data ?? []) as unknown as RawTicketNote[]).map((note) => {
     const author = Array.isArray(note.author) ? note.author[0] : note.author;
 

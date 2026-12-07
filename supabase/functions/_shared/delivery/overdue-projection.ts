@@ -8,9 +8,11 @@ export interface TicketSlaExtension {
 }
 
 export interface OverdueTicketProjection {
-  statusEnteredAt: string | null;
   slaExtension: TicketSlaExtension | null;
 }
+
+export const TICKET_OVERDUE_STATE_SELECT_FIELDS =
+  "ticket_overdue_state(sla_extension_deadline, sla_extension_reason, sla_extension_handler, sla_extension_updated_at)";
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
@@ -25,7 +27,6 @@ export function parseOverdueTicketProjection(rawOverdueState: unknown): OverdueT
   const updatedAt = state?.sla_extension_updated_at;
 
   return {
-    statusEnteredAt: isNonEmptyString(state?.status_entered_at) ? state.status_entered_at : null,
     slaExtension:
       isNonEmptyString(deadline) &&
       isNonEmptyString(reason) &&

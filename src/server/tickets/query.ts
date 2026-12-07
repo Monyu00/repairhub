@@ -6,6 +6,7 @@ import type { TicketStatus } from "@/server/tickets/lifecycle";
 
 import {
   getOverdueTicketProjection,
+  isPrivilegedTicketViewer,
   TICKET_OVERDUE_STATE_SELECT_FIELDS,
   type TicketSlaExtension,
 } from "./overdue-projection";
@@ -183,7 +184,7 @@ export function normalizeTicketRow(raw: unknown, viewer: ViewerContext): TicketR
   }
 
   // 4. Privacy redaction
-  const isPrivileged = viewer.role === "admin" || viewer.role === "technician";
+  const isPrivileged = isPrivilegedTicketViewer(viewer);
   const isSelfReporter =
     Boolean(viewer.email && t.reporter_email) &&
     String(viewer.email).trim().toLowerCase() === String(t.reporter_email).trim().toLowerCase();
@@ -310,7 +311,7 @@ export async function queryTickets(
     assigned_technician:profiles!tickets_assigned_to_fkey(
       id,
       display_name
-    )${viewerContext.role === "admin" || viewerContext.role === "technician" ? `,${TICKET_OVERDUE_STATE_SELECT_FIELDS}` : ""}
+    )${isPrivilegedTicketViewer(viewerContext) ? `,${TICKET_OVERDUE_STATE_SELECT_FIELDS}` : ""}
   `;
 
   let query = supabase.from("tickets").select(selectQuery, { count: "exact" });

@@ -3,7 +3,10 @@
 import { createClient } from "@supabase/supabase-js";
 
 import { createRequestHandler } from "../_shared/delivery/execution.ts";
-import { parseOverdueTicketProjection } from "../_shared/delivery/overdue-projection.ts";
+import {
+  parseOverdueTicketProjection,
+  TICKET_OVERDUE_STATE_SELECT_FIELDS,
+} from "../_shared/delivery/overdue-projection.ts";
 import {
   createEmailChannel,
   type EmailMessage,
@@ -72,7 +75,7 @@ function createRepository(supabaseUrl: string, serviceKey: string): EmailReposit
       const { data, error } = await supabase
         .from("tickets")
         .select(
-          "id, status, description, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name)), ticket_overdue_state(status_entered_at, sla_extension_deadline, sla_extension_reason, sla_extension_handler, sla_extension_updated_at)",
+          `id, status, description, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name)), ${TICKET_OVERDUE_STATE_SELECT_FIELDS}`,
         )
         .eq("id", delivery.ticketId)
         .maybeSingle();

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { parseOverdueTicketProjection } from "../_shared/delivery/overdue-projection.ts";
+import {
+  parseOverdueTicketProjection,
+  TICKET_OVERDUE_STATE_SELECT_FIELDS,
+} from "../_shared/delivery/overdue-projection.ts";
 
 const completeState = {
   status_entered_at: "2026-12-02T15:59:00.000Z",
@@ -13,7 +16,6 @@ const completeState = {
 
 test("Delivery-side projection unwraps object or first relation element", () => {
   const expected = {
-    statusEnteredAt: completeState.status_entered_at,
     slaExtension: {
       deadline: completeState.sla_extension_deadline,
       reason: completeState.sla_extension_reason,
@@ -36,14 +38,26 @@ test("Delivery-side projection requires every SLA Extension field", () => {
 
   for (const field of requiredFields) {
     assert.deepEqual(parseOverdueTicketProjection({ ...completeState, [field]: undefined }), {
-      statusEnteredAt: completeState.status_entered_at,
       slaExtension: null,
     });
   }
 });
 
+test("Delivery-side projection excludes status-entry timing from select and display data", () => {
+  assert.match(TICKET_OVERDUE_STATE_SELECT_FIELDS, /sla_extension_deadline/);
+  assert.doesNotMatch(TICKET_OVERDUE_STATE_SELECT_FIELDS, /status_entered_at/);
+  assert.deepEqual(parseOverdueTicketProjection(completeState), {
+    slaExtension: {
+      deadline: completeState.sla_extension_deadline,
+      reason: completeState.sla_extension_reason,
+      handlerName: completeState.sla_extension_handler,
+      updatedAt: completeState.sla_extension_updated_at,
+    },
+  });
+});
+
 test("Delivery-side projection fails closed for malformed raw state", () => {
   for (const raw of [null, undefined, "invalid", [], [null]]) {
-    assert.deepEqual(parseOverdueTicketProjection(raw), { statusEnteredAt: null, slaExtension: null });
+    assert.deepEqual(parseOverdueTicketProjection(raw), { slaExtension: null });
   }
 });

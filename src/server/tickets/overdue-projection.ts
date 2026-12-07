@@ -1,3 +1,4 @@
+import type { UserRole } from "@/lib/users/projection";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
 
 export interface TicketSlaExtension {
@@ -22,6 +23,10 @@ export const TICKET_OVERDUE_STATE_SELECT_FIELDS = `overdue_state:ticket_overdue_
     )`;
 
 type RawOverdueState = Record<string, unknown>;
+
+export function isPrivilegedTicketViewer(viewer: { role: UserRole | null }): boolean {
+  return viewer.role === "admin" || viewer.role === "technician";
+}
 
 function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
