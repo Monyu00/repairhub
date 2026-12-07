@@ -1,9 +1,9 @@
 import {
   getAssignableTechnicians,
+  getEligibleTechnicianQueueTicket,
   getMyTickets,
   getPublicTickets,
   getRepairRecords,
-  getTechnicianQueueTicketEligibility,
   getTechnicianQueueTickets,
   type TechnicianQueueOptions,
   type TicketReadAdapter,
@@ -11,7 +11,7 @@ import {
 import assert from "node:assert/strict";
 import test from "node:test";
 
-type QueueEligibilityResult = Awaited<ReturnType<typeof getTechnicianQueueTicketEligibility>>;
+type QueueEligibilityResult = Awaited<ReturnType<typeof getEligibleTechnicianQueueTicket>>;
 
 type CapturedOperation = {
   method: string;
@@ -381,7 +381,7 @@ test("getTechnicianQueueTickets applies pending status, subscribed categories, d
   assert.equal(result.tickets[0]?.reporterEmail, "reporter@example.com");
 });
 
-test("getTechnicianQueueTicketEligibility returns exact queue semantics and fails closed", async () => {
+test("getEligibleTechnicianQueueTicket returns exact queue semantics and fails closed", async () => {
   const technicianId = "00000000-0000-4000-8000-000000000001";
   const ticketId = "00000000-0000-4000-8000-000000000004";
   const categoryId = "00000000-0000-4000-8000-000000000002";
@@ -445,6 +445,7 @@ test("getTechnicianQueueTicketEligibility returns exact queue semantics and fail
     viewerContext?: TechnicianQueueOptions["viewerContext"];
     expected: QueueEligibilityResult;
     expectedOperations: number;
+    expectedFilters?: unknown[];
   }> = [
     {
       name: "returns an eligible pending ticket",
@@ -455,6 +456,11 @@ test("getTechnicianQueueTicketEligibility returns exact queue semantics and fail
         }),
       expected: eligibleTicket,
       expectedOperations: 9,
+      expectedFilters: [
+        ["id", ticketId],
+        ["status", "pending"],
+        ["category_id", [categoryId]],
+      ],
     },
     {
       name: "returns null for a non-pending ticket",
@@ -463,10 +469,15 @@ test("getTechnicianQueueTicketEligibility returns exact queue semantics and fail
       expectedOperations: 9,
     },
     {
-      name: "returns null for an unsubscribed ticket category",
+      name: "returns null for a ticket outside the technician's categories",
       setup: () => createTechnicianQueueAdapter({ categoryIds: [categoryId], data: [] }),
       expected: null,
       expectedOperations: 9,
+      expectedFilters: [
+        ["id", ticketId],
+        ["status", "pending"],
+        ["category_id", [categoryId]],
+      ],
     },
     {
       name: "returns null for empty subscriptions",
@@ -532,14 +543,32 @@ test("getTechnicianQueueTicketEligibility returns exact queue semantics and fail
   console.error = () => undefined;
 
   try {
-    for (const { name, setup, ticketId: caseTicketId, viewerContext, expected, expectedOperations } of cases) {
+    for (const {
+      name,
+      setup,
+      ticketId: caseTicketId,
+      viewerContext,
+      expected,
+      expectedOperations,
+      expectedFilters,
+    } of cases) {
       const { adapter, operations } = setup();
-      const result = await getTechnicianQueueTicketEligibility(adapter, caseTicketId ?? ticketId, {
+      const result = await getEligibleTechnicianQueueTicket(adapter, caseTicketId ?? ticketId, {
         viewerContext: viewerContext ?? technicianViewer,
       });
 
       assert.deepEqual(result, expected, name);
       assert.equal(operations.length, expectedOperations, name);
+      if (expectedFilters) {
+        assert.deepEqual(
+          operations
+            .slice(2)
+            .filter(({ method }) => method === "eq" || method === "in")
+            .map(({ args }) => args),
+          expectedFilters,
+          name,
+        );
+      }
     }
   } finally {
     console.error = originalConsoleError;

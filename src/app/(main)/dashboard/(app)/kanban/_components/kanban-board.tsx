@@ -20,8 +20,8 @@ import { GripVertical } from "lucide-react";
 import { toast } from "sonner";
 
 import {
+  fetchEligibleTechnicianQueueTicket,
   fetchTechnicianQueue,
-  fetchTechnicianQueueTicketEligibility,
 } from "@/app/(main)/dashboard/(app)/tickets/_actions/queue-actions";
 import { claimTicket } from "@/app/(main)/dashboard/(app)/tickets/[id]/_actions/ticket-actions";
 import { ClaimConfirmDialog } from "@/components/tickets/claim-confirm-dialog";
@@ -78,6 +78,30 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
+  const applyTicketChange = useCallback(async (ticketId: string, event: "INSERT" | "UPDATE") => {
+    const result = await fetchEligibleTechnicianQueueTicket(ticketId);
+    if (!result.success) {
+      console.error("Error fetching ticket eligibility:", result.error);
+      return;
+    }
+
+    const eligibleTicket = result.ticket;
+    if (!eligibleTicket) {
+      if (event === "UPDATE") {
+        setPendingTickets((prev) => prev.filter((t) => t.id !== ticketId));
+      }
+      return;
+    }
+
+    setPendingTickets((prev) => {
+      if (prev.some((t) => t.id === eligibleTicket.id)) return prev;
+      return [eligibleTicket, ...prev];
+    });
+    if (event === "UPDATE") {
+      setTickets((prev) => prev.filter((t) => t.id !== eligibleTicket.id));
+    }
+  }, []);
+
   const supabase = createClient();
 
   useEffect(() => {
@@ -127,19 +151,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
         },
         async (payload) => {
           const newRecord = payload.new as { id: string };
-          const result = await fetchTechnicianQueueTicketEligibility(newRecord.id);
-          if (!result.success) {
-            console.error("Error fetching ticket eligibility:", result.error);
-            return;
-          }
-
-          const eligibleTicket = result.ticket;
-          if (!eligibleTicket) return;
-
-          setPendingTickets((prev) => {
-            if (prev.some((t) => t.id === eligibleTicket.id)) return prev;
-            return [eligibleTicket, ...prev];
-          });
+          await applyTicketChange(newRecord.id, "INSERT");
         },
       )
       .on(
@@ -151,23 +163,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
         },
         async (payload) => {
           const updatedRecord = payload.new as { id: string };
-          const result = await fetchTechnicianQueueTicketEligibility(updatedRecord.id);
-          if (!result.success) {
-            console.error("Error fetching ticket eligibility:", result.error);
-            return;
-          }
-
-          const eligibleTicket = result.ticket;
-          if (!eligibleTicket) {
-            setPendingTickets((prev) => prev.filter((t) => t.id !== updatedRecord.id));
-            return;
-          }
-
-          setPendingTickets((prev) => {
-            if (prev.some((t) => t.id === eligibleTicket.id)) return prev;
-            return [eligibleTicket, ...prev];
-          });
-          setTickets((prev) => prev.filter((t) => t.id !== eligibleTicket.id));
+          await applyTicketChange(updatedRecord.id, "UPDATE");
         },
       )
       .subscribe();
@@ -175,7 +171,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [userId, subscribedCategoryIds, supabase]);
+  }, [applyTicketChange, userId, subscribedCategoryIds, supabase]);
 
   const filteredTickets = useMemo(() => {
     const all = [...pendingTickets, ...tickets];

@@ -1,7 +1,7 @@
 "use server";
 
 import { requireAuth, safeAction } from "@/server/auth";
-import { getTechnicianQueueTicketEligibility, getTechnicianQueueTickets } from "@/server/tickets/read";
+import { getEligibleTechnicianQueueTicket, getTechnicianQueueTickets } from "@/server/tickets/read";
 
 /**
  * Loads the authenticated technician's pending queue through the ticket read scope.
@@ -35,10 +35,10 @@ export async function fetchTechnicianQueue(): Promise<
   return result;
 }
 
-export async function fetchTechnicianQueueTicketEligibility(ticketId: string): Promise<
+export async function fetchEligibleTechnicianQueueTicket(ticketId: string): Promise<
   | {
       success: true;
-      ticket: Awaited<ReturnType<typeof getTechnicianQueueTicketEligibility>>;
+      ticket: Awaited<ReturnType<typeof getEligibleTechnicianQueueTicket>>;
     }
   | { success: false; error?: string }
 > {
@@ -49,7 +49,7 @@ export async function fetchTechnicianQueueTicketEligibility(ticketId: string): P
       return { success: true as const, ticket: null };
     }
 
-    const ticket = await getTechnicianQueueTicketEligibility(user.supabase, ticketId, {
+    const ticket = await getEligibleTechnicianQueueTicket(user.supabase, ticketId, {
       viewerContext: { role: user.role, userId: user.userId, email: user.email },
     });
 
