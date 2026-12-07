@@ -73,26 +73,31 @@ function parseNotification(row: unknown): NotificationItem | null {
 function parseTicketSummary(row: unknown): NotificationTicketSummary | null {
   if (typeof row !== "object" || row === null) return null;
   const value = row as Record<string, unknown>;
-  if (
-    typeof value.category !== "object" ||
-    value.category === null ||
-    typeof (value.category as Record<string, unknown>).name !== "string" ||
-    typeof value.building !== "object" ||
-    value.building === null ||
-    typeof (value.building as Record<string, unknown>).name !== "string" ||
-    typeof value.description !== "string"
-  ) {
+  if (typeof value.category !== "object" || value.category === null) return null;
+
+  const category = value.category as Record<string, unknown>;
+  const space = value.space as Record<string, unknown> | null;
+  const building = value.building as Record<string, unknown> | null;
+  const spaceBuilding =
+    space && typeof space.building === "object" && space.building !== null
+      ? (space.building as Record<string, unknown>)
+      : null;
+  let buildingName: string | null = null;
+  if (building && typeof building.name === "string") {
+    buildingName = building.name;
+  } else if (spaceBuilding && typeof spaceBuilding.name === "string") {
+    buildingName = spaceBuilding.name;
+  }
+
+  if (typeof category.name !== "string" || buildingName === null || typeof value.description !== "string") {
     return null;
   }
 
-  const category = value.category as Record<string, unknown>;
-  const building = value.building as Record<string, unknown>;
-  const space = value.space as Record<string, unknown> | null;
   const spaceName = space && typeof space.name === "string" ? space.name : null;
 
   return {
-    category: category.name as string,
-    building: building.name as string,
+    category: category.name,
+    building: buildingName,
     space: spaceName,
     description: value.description,
   };
@@ -106,7 +111,7 @@ export async function getNotifications(adapter: NotificationReadAdapter, userId:
     adapter
       .from("notifications")
       .select(
-        "id,ticket_id,event_type,is_read,created_at,ticket:tickets!notifications_ticket_id_fkey(description,category:categories!tickets_category_id_fkey(name),building:buildings!tickets_building_id_fkey(name),space:spaces!tickets_space_id_fkey(name))",
+        "id,ticket_id,event_type,is_read,created_at,ticket:tickets!notifications_ticket_id_fkey(description,category:categories!tickets_category_id_fkey(name),building:buildings!tickets_building_id_fkey(name),space:spaces!tickets_space_id_fkey(name,building:buildings(name)))",
       )
       .eq("recipient_id", userId)
       .order("created_at", { ascending: false })

@@ -178,6 +178,41 @@ test("getNotifications degrades gracefully when joined ticket fields are incompl
   });
 });
 
+test("getNotifications falls back to the space building for the ticket location", async () => {
+  const { adapter } = createAdapter({
+    data: [
+      {
+        ...notificationRow("new_ticket"),
+        ticket: {
+          category: { name: "電機" },
+          building: null,
+          space: {
+            name: "E401",
+            building: { name: "南區大樓" },
+          },
+          description: "Projector will not power on.",
+        },
+      },
+    ],
+    unreadCount: 7,
+  });
+
+  assert.deepEqual(await getNotifications(adapter, userId), {
+    notifications: [
+      {
+        ...notificationExpectation("new_ticket"),
+        ticket: {
+          category: "電機",
+          building: "南區大樓",
+          space: "E401",
+          description: "Projector will not power on.",
+        },
+      },
+    ],
+    unreadCount: 7,
+  });
+});
+
 test("getNotifications fails closed for a malformed identity without querying", async () => {
   const { adapter, queryCount } = createAdapter({ data: [notificationRow("new_ticket")] });
 
