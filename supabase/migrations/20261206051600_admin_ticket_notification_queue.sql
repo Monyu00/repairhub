@@ -28,59 +28,66 @@ BEGIN
     extract(epoch FROM p_event_at)::text
   );
 
-  FOR recipient IN
-    SELECT *
-    FROM public.resolve_ticket_status_eligibility(p_ticket_id)
-    WHERE recipient_kind = 'admin'::TEXT
-  LOOP
-    BEGIN
-      IF recipient.eligible_for_in_app THEN
-        INSERT INTO public.notifications (
-          recipient_id,
-          ticket_id,
-          event_type,
-          event_key
-        )
-        VALUES (
+  BEGIN
+    FOR recipient IN
+      SELECT *
+      FROM public.resolve_ticket_status_eligibility(p_ticket_id)
+      WHERE recipient_kind = 'admin'::TEXT
+    LOOP
+      BEGIN
+        IF recipient.eligible_for_in_app THEN
+          INSERT INTO public.notifications (
+            recipient_id,
+            ticket_id,
+            event_type,
+            event_key
+          )
+          VALUES (
+            recipient.recipient_id,
+            p_ticket_id,
+            p_event_type,
+            stable_event_key
+          )
+          ON CONFLICT (recipient_id, event_key) WHERE event_key IS NOT NULL DO NOTHING;
+        END IF;
+
+        IF recipient.eligible_for_email THEN
+          PERFORM public.enqueue_notification_delivery(
+            p_ticket_id,
+            p_event_type,
+            recipient.recipient_email,
+            p_event_at
+          );
+        END IF;
+
+        IF recipient.eligible_for_social
+          AND recipient.target_fingerprint IS NOT NULL
+          AND NOT (recipient.target_fingerprint = ANY (target_fingerprints)) THEN
+          target_fingerprints := target_fingerprints || recipient.target_fingerprint;
+
+          PERFORM public.enqueue_notification_delivery(
+            p_ticket_id,
+            p_event_type,
+            NULL,
+            p_event_at,
+            'social',
+            recipient.target_fingerprint
+          );
+        END IF;
+      EXCEPTION WHEN others THEN
+        RAISE WARNING 'Admin ticket notification could not be queued for ticket %, recipient %, event %: %',
+          p_ticket_id,
           recipient.recipient_id,
-          p_ticket_id,
           p_event_type,
-          stable_event_key
-        )
-        ON CONFLICT (recipient_id, event_key) WHERE event_key IS NOT NULL DO NOTHING;
-      END IF;
-
-      IF recipient.eligible_for_email THEN
-        PERFORM public.enqueue_notification_delivery(
-          p_ticket_id,
-          p_event_type,
-          recipient.recipient_email,
-          p_event_at
-        );
-      END IF;
-
-      IF recipient.eligible_for_social
-        AND recipient.target_fingerprint IS NOT NULL
-        AND NOT (recipient.target_fingerprint = ANY (target_fingerprints)) THEN
-        target_fingerprints := target_fingerprints || recipient.target_fingerprint;
-
-        PERFORM public.enqueue_notification_delivery(
-          p_ticket_id,
-          p_event_type,
-          NULL,
-          p_event_at,
-          'social',
-          recipient.target_fingerprint
-        );
-      END IF;
-    EXCEPTION WHEN others THEN
-      RAISE WARNING 'Admin ticket notification could not be queued for ticket %, recipient %, event %: %',
-        p_ticket_id,
-        recipient.recipient_id,
-        p_event_type,
-        SQLERRM;
-    END;
-  END LOOP;
+          SQLERRM;
+      END;
+    END LOOP;
+  EXCEPTION WHEN others THEN
+    RAISE WARNING 'Admin ticket notification recipients could not be resolved for ticket %, event %: %',
+      p_ticket_id,
+      p_event_type,
+      SQLERRM;
+  END;
 END;
 $$;
 
@@ -98,7 +105,6 @@ AS $$
 DECLARE
   eligible RECORD;
   boundary TIMESTAMPTZ;
-  overdue_days INTEGER;
 BEGIN
   FOR eligible IN
     SELECT
@@ -130,11 +136,6 @@ BEGIN
       END IF;
     END IF;
 
-    overdue_days := 1 + (
-      (pg_catalog.now() AT TIME ZONE 'Asia/Taipei')::date
-      - (boundary AT TIME ZONE 'Asia/Taipei')::date
-    );
-
     PERFORM public.enqueue_admin_ticket_notification(eligible.id, 'ticket_overdue', boundary);
   END LOOP;
 END;
@@ -144,22 +145,7 @@ REVOKE EXECUTE ON FUNCTION public.notify_overdue_tickets() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.notify_overdue_tickets() FROM anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.notify_overdue_tickets() TO service_role;
 
-CREATE OR REPLACE FUNCTION public.notify_sla_extended(
-  p_ticket_id UUID,
-  p_event_at TIMESTAMPTZ
-)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = ''
-AS $$
-BEGIN
-  PERFORM public.enqueue_admin_ticket_notification(p_ticket_id, 'ticket_sla_extended', p_event_at);
-END;
-$$;
-
-REVOKE EXECUTE ON FUNCTION public.notify_sla_extended(UUID, TIMESTAMPTZ) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.notify_sla_extended(UUID, TIMESTAMPTZ) FROM anon, authenticated;
+DROP FUNCTION IF EXISTS public.notify_sla_extended(UUID, TIMESTAMPTZ);
 
 CREATE OR REPLACE FUNCTION public.set_ticket_sla_extension(
   p_ticket_id UUID,
@@ -227,6 +213,18 @@ BEGIN
     END IF;
   END IF;
 
+  v_deadline := CASE
+    WHEN p_clear THEN NULL
+    ELSE (p_deadline::timestamp AT TIME ZONE 'Asia/Taipei') + interval '23 hours 59 minutes'
+  END;
+
+  IF NOT p_clear THEN
+    v_deadline_label := pg_catalog.to_char(
+      v_deadline AT TIME ZONE 'Asia/Taipei',
+      'YYYY-MM-DD HH24:MI'
+    );
+  END IF;
+
   SELECT display_name
   INTO v_handler
   FROM public.profiles
@@ -236,7 +234,7 @@ BEGIN
   SET
     sla_extension_deadline = CASE
       WHEN p_clear THEN NULL
-      ELSE (p_deadline::timestamp AT TIME ZONE 'Asia/Taipei') + interval '23 hours 59 minutes'
+      ELSE v_deadline
     END,
     sla_extension_reason = CASE WHEN p_clear THEN NULL ELSE v_reason END,
     sla_extension_handler = CASE WHEN p_clear THEN NULL ELSE COALESCE(v_handler, v_actor::text) END,
@@ -246,14 +244,6 @@ BEGIN
 
   IF NOT FOUND THEN
     RAISE EXCEPTION '找不到該報修單據的狀態時鐘';
-  END IF;
-
-  IF NOT p_clear THEN
-    v_deadline := (p_deadline::timestamp AT TIME ZONE 'Asia/Taipei') + interval '23 hours 59 minutes';
-    v_deadline_label := pg_catalog.to_char(
-      v_deadline AT TIME ZONE 'Asia/Taipei',
-      'YYYY-MM-DD HH24:MI'
-    );
   END IF;
 
   INSERT INTO public.ticket_notes (ticket_id, author_id, content, type)
@@ -274,10 +264,6 @@ BEGIN
 
   IF NOT p_clear THEN
     PERFORM public.enqueue_admin_ticket_notification(p_ticket_id, 'ticket_sla_extended', v_event_at);
-  END IF;
-
-  IF v_role = 'technician'::public.user_role THEN
-    PERFORM public.notify_sla_extended(p_ticket_id, v_event_at);
   END IF;
 END;
 $$;
