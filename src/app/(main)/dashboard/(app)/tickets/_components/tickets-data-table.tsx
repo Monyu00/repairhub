@@ -166,15 +166,15 @@ export function TicketsDataTable({
           <div className="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
             <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-3 text-xs sm:justify-start">
               <span>
-                顯示第 <strong className="text-foreground font-medium">{(currentPage - 1) * pageSize + 1}</strong> 到{" "}
-                <strong className="text-foreground font-medium">{Math.min(currentPage * pageSize, totalCount)}</strong>{" "}
-                筆，共 <strong className="text-foreground font-medium">{totalCount}</strong> 筆報修單
+                顯示第 <span className="text-foreground font-medium">{(currentPage - 1) * pageSize + 1}</span> 到{" "}
+                <span className="text-foreground font-medium">{Math.min(currentPage * pageSize, totalCount)}</span>{" "}
+                筆，共 <span className="text-foreground font-medium">{totalCount}</span> 筆報修單
               </span>
 
               <div className="flex items-center gap-1.5">
                 <span>每頁</span>
                 <Select value={String(pageSize)} onValueChange={handlePageSizeChange}>
-                  <SelectTrigger aria-label="每頁顯示筆數" className="h-8 w-[72px] text-xs">
+                  <SelectTrigger aria-label="每頁顯示筆數" size="sm" className="w-[72px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
