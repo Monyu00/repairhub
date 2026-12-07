@@ -96,11 +96,13 @@ export async function fetchEquipmentList(): Promise<{
       updated_at,
       tickets!left(
         status,
-        status_entered_at,
-        sla_extension_deadline,
-        sla_extension_reason,
-        sla_extension_handler,
-        sla_extension_updated_at
+        overdue_state:ticket_overdue_state(
+          status_entered_at,
+          sla_extension_deadline,
+          sla_extension_reason,
+          sla_extension_handler,
+          sla_extension_updated_at
+        )
       ),
       space:spaces(
         id,
@@ -133,15 +135,12 @@ export async function fetchEquipmentList(): Promise<{
       const spaceData = (spaceRaw ?? {}) as Record<string, unknown>;
       const activeTickets = (Array.isArray(item.tickets) ? item.tickets : []) as Array<{
         status: TicketStatus;
-        status_entered_at: string | null;
-        sla_extension_deadline: string | null;
-        sla_extension_reason: string | null;
-        sla_extension_handler: string | null;
-        sla_extension_updated_at: string | null;
+        overdue_state: unknown;
       }>;
       const currentTicket =
         activeTickets.find(({ status }) => status === "in_progress") ??
         activeTickets.find(({ status }) => status === "pending");
+      const overdueState = currentTicket ? toTicketOverdueState(currentTicket.overdue_state) : null;
 
       let buildingData = { id: "", name: "未知地點", code: "" };
       if (spaceData.building) {
@@ -164,8 +163,8 @@ export async function fetchEquipmentList(): Promise<{
         current_repair_overdue_days: currentTicket
           ? getTicketOverdueDays({
               status: currentTicket.status,
-              statusEnteredAt: currentTicket.status_entered_at,
-              slaExtension: toTicketOverdueState(currentTicket).slaExtension,
+              statusEnteredAt: overdueState?.statusEnteredAt ?? null,
+              slaExtension: overdueState?.slaExtension ?? null,
             })
           : null,
         space: {
