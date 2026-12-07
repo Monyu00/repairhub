@@ -122,7 +122,8 @@ export function NotificationBell({ result }: NotificationBellProps) {
                     />
                     <span className="min-w-0">
                       <span className="block font-medium">
-                        {NOTIFICATION_LABELS[notification.eventType]} #{notification.ticketId.slice(0, 8)}
+                        {NOTIFICATION_LABELS[notification.eventType]}
+                        {notification.ticket ? ` #${notification.ticketId.slice(0, 8)}` : ""}
                       </span>
                       {notification.ticket ? (
                         <span className="text-muted-foreground block text-xs">

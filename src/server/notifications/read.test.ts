@@ -157,6 +157,27 @@ test("getNotifications degrades gracefully when ticket details are missing", asy
   });
 });
 
+test("getNotifications degrades gracefully when joined ticket fields are incomplete", async () => {
+  const { adapter } = createAdapter({
+    data: [
+      {
+        ...notificationRow("new_ticket"),
+        ticket: {
+          category: { name: "電機" },
+          building: { name: "南區大樓" },
+          space: { name: "E401" },
+        },
+      },
+    ],
+    unreadCount: 7,
+  });
+
+  assert.deepEqual(await getNotifications(adapter, userId), {
+    notifications: [notificationExpectation("new_ticket")],
+    unreadCount: 7,
+  });
+});
+
 test("getNotifications fails closed for a malformed identity without querying", async () => {
   const { adapter, queryCount } = createAdapter({ data: [notificationRow("new_ticket")] });
 
