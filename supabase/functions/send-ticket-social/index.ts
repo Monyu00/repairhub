@@ -4,6 +4,10 @@ import { createClient } from "@supabase/supabase-js";
 
 import { createRequestHandler } from "../_shared/delivery/execution.ts";
 import {
+  parseOverdueTicketProjection,
+  TICKET_OVERDUE_STATE_SELECT_FIELDS,
+} from "../_shared/delivery/overdue-projection.ts";
+import {
   type DiscordMessage,
   DiscordSendError,
   type DiscordSender,
@@ -73,7 +77,7 @@ function createRepository(supabaseUrl: string, serviceKey: string): SocialReposi
       const { data, error } = await supabase
         .from("tickets")
         .select(
-          "id, status, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name)), ticket_overdue_state(sla_extension_deadline, sla_extension_reason, sla_extension_handler)",
+          `id, status, space_id, categories(name), building:buildings(name), spaces(name, floor, buildings(name)), ${TICKET_OVERDUE_STATE_SELECT_FIELDS}`,
         )
         .eq("id", delivery.ticketId)
         .maybeSingle();
@@ -93,6 +97,7 @@ function createRepository(supabaseUrl: string, serviceKey: string): SocialReposi
           }`
         : "";
       const location = [buildingName, spaceLabel].filter(Boolean).join(" - ");
+      const projection = parseOverdueTicketProjection(ticket.ticket_overdue_state);
 
       return {
         ticketId: String(ticket.id),
@@ -101,11 +106,11 @@ function createRepository(supabaseUrl: string, serviceKey: string): SocialReposi
         categoryName,
         location,
         updatedAt: delivery.eventAt,
-        slaExtension: firstRelation(ticket.ticket_overdue_state).sla_extension_deadline
+        slaExtension: projection.slaExtension
           ? {
-            deadline: String(firstRelation(ticket.ticket_overdue_state).sla_extension_deadline),
-            reason: String(firstRelation(ticket.ticket_overdue_state).sla_extension_reason ?? ""),
-            handler: String(firstRelation(ticket.ticket_overdue_state).sla_extension_handler ?? ""),
+            deadline: projection.slaExtension.deadline,
+            reason: projection.slaExtension.reason,
+            handler: projection.slaExtension.handlerName,
           }
           : undefined,
       } satisfies TicketSocialDisplayData;
