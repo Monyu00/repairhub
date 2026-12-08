@@ -26,6 +26,7 @@ import {
 import { claimTicket } from "@/app/(main)/dashboard/(app)/tickets/[id]/_actions/ticket-actions";
 import { ClaimConfirmDialog } from "@/components/tickets/claim-confirm-dialog";
 import { getTicketStatusPresentation } from "@/components/tickets/ticket-status";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -251,7 +252,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     if (view === "board") {
       return (
         <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-          <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
+          <div className="-mx-4 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:h-[calc(100vh-14rem)] sm:grid-cols-3 sm:overflow-visible sm:px-0 sm:pb-0">
             {KANBAN_COLUMNS.map((column) => (
               <KanbanColumnPanel
                 key={column}
@@ -349,7 +350,7 @@ function KanbanColumnPanel({
   const presentation = getTicketStatusPresentation(column);
 
   return (
-    <section className="bg-muted/30 flex min-h-64 w-[85vw] shrink-0 snap-start flex-col rounded-xl border p-3 sm:w-auto sm:shrink">
+    <section className="bg-muted/30 flex min-h-64 w-[85vw] shrink-0 snap-start flex-col rounded-xl border p-3 sm:h-full sm:w-auto sm:shrink">
       <header className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className={cn("size-2 shrink-0 rounded-full", presentation.dotClass)} aria-hidden="true" />
@@ -361,29 +362,33 @@ function KanbanColumnPanel({
       <div
         ref={setNodeRef}
         className={cn(
-          "flex-1 space-y-3 rounded-lg p-1 transition-colors",
+          "min-h-0 flex-1 rounded-lg p-1 transition-colors",
           isOver && "bg-primary/5 ring-primary/30 ring-1",
         )}
       >
-        {isLoading && (
-          <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-xs">
-            <Spinner className="text-primary size-4" />
-            <span>載入待處理案件中…</span>
+        <ScrollArea className="h-full">
+          <div className="flex flex-col gap-3 pr-1">
+            {isLoading && (
+              <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-xs">
+                <Spinner className="text-primary size-4" />
+                <span>載入待處理案件中…</span>
+              </div>
+            )}
+            {!isLoading && tickets.length === 0 && (
+              <p className="text-muted-foreground py-8 text-center text-xs">{emptyHint}</p>
+            )}
+            {!isLoading &&
+              tickets.map((ticket) => (
+                <DraggableKanbanCard
+                  key={ticket.id}
+                  ticket={ticket}
+                  canViewReporter={canViewReporter}
+                  returnTo={returnTo}
+                  actions={actions}
+                />
+              ))}
           </div>
-        )}
-        {!isLoading && tickets.length === 0 && (
-          <p className="text-muted-foreground py-8 text-center text-xs">{emptyHint}</p>
-        )}
-        {!isLoading &&
-          tickets.map((ticket) => (
-            <DraggableKanbanCard
-              key={ticket.id}
-              ticket={ticket}
-              canViewReporter={canViewReporter}
-              returnTo={returnTo}
-              actions={actions}
-            />
-          ))}
+        </ScrollArea>
       </div>
     </section>
   );
