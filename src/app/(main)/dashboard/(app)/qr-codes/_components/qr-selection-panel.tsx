@@ -402,7 +402,7 @@ export function QRSelectionPanel({
       </div>
 
       {/* Tree / Grouped List of Items */}
-      <ScrollArea className="flex-1 p-3">
+      <ScrollArea className="min-h-0 flex-1 p-3">
         {targetType === "spaces" ? renderSpacesContent() : renderEquipmentContent()}
       </ScrollArea>
     </Card>
