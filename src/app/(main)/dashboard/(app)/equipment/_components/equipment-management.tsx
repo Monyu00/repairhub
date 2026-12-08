@@ -224,7 +224,7 @@ export function EquipmentManagement({ initialEquipment, buildings }: EquipmentMa
 
               {/* Building Filter */}
               <Select value={buildingFilter} onValueChange={(val) => updateParams({ building: val })}>
-                <SelectTrigger size="sm" className="h-8 min-w-36 text-xs">
+                <SelectTrigger size="sm" className="h-8 min-w-36 text-xs" aria-label="地點篩選">
                   <SelectValue placeholder="所有地點" />
                 </SelectTrigger>
                 <SelectContent>
@@ -239,7 +239,7 @@ export function EquipmentManagement({ initialEquipment, buildings }: EquipmentMa
 
               {/* Current Repair Status Filter */}
               <Select value={repairStatusFilter} onValueChange={(val) => updateParams({ repair_status: val })}>
-                <SelectTrigger size="sm" className="h-8 min-w-32 text-xs">
+                <SelectTrigger size="sm" className="h-8 min-w-32 text-xs" aria-label="維修狀態篩選">
                   <SelectValue placeholder="目前維修狀態" />
                 </SelectTrigger>
                 <SelectContent>
