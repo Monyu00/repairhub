@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import type { LocationCatalogBuilding } from "@/lib/locations";
 
 import { QRCard } from "./qr-card";
@@ -190,7 +191,7 @@ export function QRCodeDashboard({ buildings, equipment, defaultTab }: QRCodeDash
         {/* Right Column: Live Grid Preview */}
         <div className="lg:col-span-8 xl:col-span-8">
           {printableItems.length === 0 ? (
-            <Card className="flex h-full min-h-[480px] items-center justify-center border-dashed p-8">
+            <Card className="flex h-full min-h-[480px] items-center justify-center border-dashed p-8 lg:min-h-0">
               <Empty>
                 <EmptyMedia>
                   <div className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-xl">
@@ -211,7 +212,7 @@ export function QRCodeDashboard({ buildings, equipment, defaultTab }: QRCodeDash
               </Empty>
             </Card>
           ) : (
-            <div className="space-y-4">
+            <div className="flex min-h-0 flex-col gap-4 lg:h-[calc(100vh-12rem)]">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <h2 className="text-foreground text-sm font-semibold">預覽輸出卡片</h2>
@@ -222,11 +223,13 @@ export function QRCodeDashboard({ buildings, equipment, defaultTab }: QRCodeDash
                 <p className="text-muted-foreground text-xs">A4 列印每頁排版 6 張（2×3 網格）</p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
-                {previewItems.map((item) => (
-                  <QRCard key={`${item.type}-${item.id}`} item={item} />
-                ))}
-              </div>
+              <ScrollArea className="min-h-0 flex-1">
+                <div className="grid grid-cols-1 gap-4 pr-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
+                  {previewItems.map((item) => (
+                    <QRCard key={`${item.type}-${item.id}`} item={item} />
+                  ))}
+                </div>
+              </ScrollArea>
             </div>
           )}
         </div>
