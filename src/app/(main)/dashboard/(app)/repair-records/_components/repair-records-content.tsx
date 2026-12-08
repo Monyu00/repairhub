@@ -176,7 +176,7 @@ export function RepairRecordsContent({
             <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
             <Input
               type="search"
-              placeholder="搜尋單號、描述、通報人..."
+              placeholder="搜尋單號、描述、通報人…"
               aria-label="搜尋單號、描述、通報人"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}

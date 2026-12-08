@@ -243,7 +243,7 @@ export function MyTicketList({ tickets, userEmail, currentPage, totalPages, tota
                 id="feedback-text"
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
-                placeholder="請描述仍存在的問題或異常情況..."
+                placeholder="請描述仍存在的問題或異常情況…"
                 rows={3}
                 className="text-xs"
               />
@@ -252,7 +252,11 @@ export function MyTicketList({ tickets, userEmail, currentPage, totalPages, tota
 
           <TurnstileWidget ref={turnstileRef} onSuccess={setCaptchaToken} onExpire={() => setCaptchaToken(null)} />
 
-          {errorMsg && <p className="text-destructive text-xs">{errorMsg}</p>}
+          {errorMsg && (
+            <p role="alert" className="text-destructive text-xs">
+              {errorMsg}
+            </p>
+          )}
 
           <DialogFooter className="gap-2 sm:gap-0">
             <Button
@@ -267,7 +271,7 @@ export function MyTicketList({ tickets, userEmail, currentPage, totalPages, tota
             <Button
               type="button"
               size="sm"
-              disabled={isPending || !captchaToken || (activeDialog?.type === "reopen" && !feedback.trim())}
+              disabled={isPending}
               onClick={handleAction}
               className={
                 activeDialog?.type === "confirm" ? "bg-success text-success-foreground hover:bg-success/80" : ""

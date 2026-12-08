@@ -73,7 +73,7 @@ export function ClaimConfirmDialog({ ticket, onConfirm, onClose }: ClaimConfirmD
           <AlertDialogCancel disabled={isClaiming}>取消</AlertDialogCancel>
           <AlertDialogAction disabled={isClaiming} onClick={handleConfirm}>
             {isClaiming && <Spinner data-icon="inline-start" />}
-            {isClaiming ? "接單中..." : "確認接單"}
+            {isClaiming ? "接單中…" : "確認接單"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

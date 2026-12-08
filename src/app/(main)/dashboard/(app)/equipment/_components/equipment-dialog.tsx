@@ -153,7 +153,7 @@ export function EquipmentDialog({ open, onOpenChange, mode, initialData, buildin
                   onValueChange={handleBuildingChange}
                   disabled={isPending || buildings.length === 0}
                 >
-                  <SelectTrigger size="default" className="w-full">
+                  <SelectTrigger size="default" className="w-full" aria-label="所在地點">
                     <SelectValue placeholder="選擇地點" />
                   </SelectTrigger>
                   <SelectContent>
@@ -173,7 +173,7 @@ export function EquipmentDialog({ open, onOpenChange, mode, initialData, buildin
                   onValueChange={setSelectedSpaceId}
                   disabled={isPending || availableSpaces.length === 0}
                 >
-                  <SelectTrigger size="default" className="w-full">
+                  <SelectTrigger size="default" className="w-full" aria-label="所在空間">
                     <SelectValue placeholder={availableSpaces.length === 0 ? "此地點無空間" : "選擇空間"} />
                   </SelectTrigger>
                   <SelectContent>
@@ -211,7 +211,11 @@ export function EquipmentDialog({ open, onOpenChange, mode, initialData, buildin
               </div>
             </div>
 
-            {error && <p className="text-destructive text-xs">{error}</p>}
+            {error && (
+              <p role="alert" className="text-destructive text-xs">
+                {error}
+              </p>
+            )}
           </div>
 
           <DialogFooter>

@@ -49,6 +49,13 @@ export default async function Page({ searchParams }: PageProps) {
 
   // Technicians list for admin filter dropdown
   let technicians: TechnicianOption[] = [];
+  const repairRecordsPromise = getRepairRecords(supabase, {
+    search: params.q,
+    technicianId: params.technician,
+    page: params.page,
+    viewer: session,
+  });
+
   if (isAdmin) {
     const { data: techData } = await supabase
       .from("profiles")
@@ -62,17 +69,7 @@ export default async function Page({ searchParams }: PageProps) {
     }));
   }
 
-  const {
-    tickets: records,
-    totalCount,
-    page,
-    pageSize,
-  } = await getRepairRecords(supabase, {
-    search: params.q,
-    technicianId: params.technician,
-    page: params.page,
-    viewer: session,
-  });
+  const { tickets: records, totalCount, page, pageSize } = await repairRecordsPromise;
 
   return (
     <div className="space-y-6">

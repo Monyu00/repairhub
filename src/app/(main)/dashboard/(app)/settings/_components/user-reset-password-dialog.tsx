@@ -112,7 +112,14 @@ export function UserResetPasswordDialog({ open, onOpenChange, user }: UserResetP
                 <div className="text-muted-foreground mb-1 text-xs font-medium">新的登入密碼</div>
                 <div className="bg-background text-primary flex items-center justify-between gap-2 rounded-md border px-3 py-2 font-mono text-sm font-semibold">
                   <span className="truncate select-all">{savedPassword}</span>
-                  <Button type="button" variant="ghost" size="icon-xs" onClick={handleCopyPassword} title="複製密碼">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    onClick={handleCopyPassword}
+                    aria-label="複製密碼"
+                    title="複製密碼"
+                  >
                     {copiedPassword ? (
                       <Check className="text-success-text h-3.5 w-3.5" />
                     ) : (

@@ -260,7 +260,7 @@ export function TicketFilters({ buildings, categories }: TicketFiltersProps) {
             <InputGroupInput
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
-              placeholder="搜尋報修單號或描述..."
+              placeholder="搜尋報修單號或描述…"
               aria-label="搜尋報修單號或描述"
               className="h-11! sm:h-9!"
             />

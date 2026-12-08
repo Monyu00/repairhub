@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { Edit2, FileUp, FilterX, HardDrive, History, MapPin, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -35,6 +37,7 @@ import { EquipmentDialog } from "./equipment-dialog";
 import { EquipmentHistorySheet } from "./equipment-history-sheet";
 
 const PAGE_SIZE = 10;
+type RepairStatusFilter = TicketStatus | "normal" | "all";
 
 interface EquipmentManagementProps {
   initialEquipment: EquipmentRow[];
@@ -42,11 +45,50 @@ interface EquipmentManagementProps {
 }
 
 export function EquipmentManagement({ initialEquipment, buildings }: EquipmentManagementProps) {
-  // Filters
-  const [searchQuery, setSearchQuery] = useState("");
-  const [buildingFilter, setBuildingFilter] = useState("all");
-  const [repairStatusFilter, setRepairStatusFilter] = useState<TicketStatus | "normal" | "all">("all");
-  const [currentPage, setCurrentPage] = useState(1);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [, startTransition] = useTransition();
+
+  const searchQuery = searchParams.get("q") ?? "";
+  const buildingFilter = searchParams.get("building") ?? "all";
+  const rawRepairStatus = searchParams.get("repair_status");
+  const repairStatusFilter: RepairStatusFilter =
+    rawRepairStatus === "pending" || rawRepairStatus === "in_progress" || rawRepairStatus === "normal"
+      ? rawRepairStatus
+      : "all";
+  const currentPage = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
+  const [searchInput, setSearchInput] = useState(searchQuery);
+
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (!("page" in updates)) params.delete("page");
+
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === null || value === "" || value === "all") {
+          params.delete(key);
+        } else {
+          params.set(key, value);
+        }
+      }
+
+      startTransition(() => router.push(params.size > 0 ? `${pathname}?${params.toString()}` : pathname));
+    },
+    [pathname, router, searchParams],
+  );
+
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const currentQuery = searchQuery.trim();
+    if (searchInput.trim() === currentQuery) return;
+
+    const timer = setTimeout(() => updateParams({ q: searchInput.trim() || null }), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, updateParams]);
 
   // Dialog / Sheet states
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -172,26 +214,17 @@ export function EquipmentManagement({ initialEquipment, buildings }: EquipmentMa
                 <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
                 <Input
                   type="search"
-                  placeholder="搜尋設備名稱或代碼..."
+                  placeholder="搜尋設備名稱或代碼…"
                   aria-label="搜尋設備名稱或代碼"
                   value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setCurrentPage(1);
-                  }}
+                  onChange={(e) => setSearchInput(e.target.value)}
                   className="h-8 pl-8 text-xs"
                 />
               </div>
 
               {/* Building Filter */}
-              <Select
-                value={buildingFilter}
-                onValueChange={(val) => {
-                  setBuildingFilter(val);
-                  setCurrentPage(1);
-                }}
-              >
-                <SelectTrigger size="sm" className="h-8 min-w-36 text-xs">
+              <Select value={buildingFilter} onValueChange={(val) => updateParams({ building: val })}>
+                <SelectTrigger size="sm" className="h-8 min-w-36 text-xs" aria-label="地點篩選">
                   <SelectValue placeholder="所有地點" />
                 </SelectTrigger>
                 <SelectContent>
@@ -205,14 +238,8 @@ export function EquipmentManagement({ initialEquipment, buildings }: EquipmentMa
               </Select>
 
               {/* Current Repair Status Filter */}
-              <Select
-                value={repairStatusFilter}
-                onValueChange={(val) => {
-                  setRepairStatusFilter(val as TicketStatus | "normal" | "all");
-                  setCurrentPage(1);
-                }}
-              >
-                <SelectTrigger size="sm" className="h-8 min-w-32 text-xs">
+              <Select value={repairStatusFilter} onValueChange={(val) => updateParams({ repair_status: val })}>
+                <SelectTrigger size="sm" className="h-8 min-w-32 text-xs" aria-label="維修狀態篩選">
                   <SelectValue placeholder="目前維修狀態" />
                 </SelectTrigger>
                 <SelectContent>
@@ -231,10 +258,7 @@ export function EquipmentManagement({ initialEquipment, buildings }: EquipmentMa
                   size="sm"
                   className="text-muted-foreground hover:text-foreground h-11 gap-1 px-2 text-xs sm:h-8"
                   onClick={() => {
-                    setSearchQuery("");
-                    setBuildingFilter("all");
-                    setRepairStatusFilter("all");
-                    setCurrentPage(1);
+                    updateParams({ q: null, building: null, repair_status: null });
                   }}
                 >
                   <FilterX className="size-3.5" />
@@ -379,7 +403,7 @@ export function EquipmentManagement({ initialEquipment, buildings }: EquipmentMa
                       <PaginationItem>
                         <PaginationPrevious
                           text="上一頁"
-                          onClick={() => setCurrentPage((p) => Math.max(1, Math.min(totalPages, p) - 1))}
+                          onClick={() => updateParams({ page: String(Math.max(1, safeCurrentPage - 1)) })}
                           aria-disabled={safeCurrentPage <= 1}
                           tabIndex={safeCurrentPage <= 1 ? -1 : undefined}
                           className={safeCurrentPage <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
@@ -391,7 +415,7 @@ export function EquipmentManagement({ initialEquipment, buildings }: EquipmentMa
                       <PaginationItem>
                         <PaginationNext
                           text="下一頁"
-                          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                          onClick={() => updateParams({ page: String(Math.min(totalPages, safeCurrentPage + 1)) })}
                           aria-disabled={safeCurrentPage >= totalPages}
                           tabIndex={safeCurrentPage >= totalPages ? -1 : undefined}
                           className={

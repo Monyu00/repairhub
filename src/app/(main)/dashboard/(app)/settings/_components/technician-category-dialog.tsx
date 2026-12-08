@@ -142,7 +142,7 @@ export function TechnicianCategoryDialog({
             {isLoading && (
               <div className="text-muted-foreground flex items-center justify-center py-8">
                 <Loader2 className="text-primary mr-2 h-5 w-5 animate-spin" />
-                <span className="text-sm">載入中...</span>
+                <span className="text-sm">載入中…</span>
               </div>
             )}
 

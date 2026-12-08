@@ -79,7 +79,7 @@ export function EquipmentHistorySheet({ open, onOpenChange, equipment }: Equipme
           {isLoading && (
             <div className="text-muted-foreground flex h-40 flex-col items-center justify-center gap-2 text-sm">
               <Loader2 className="h-5 w-5 animate-spin" />
-              載入歷史紀錄中...
+              載入歷史紀錄中…
             </div>
           )}
           {!isLoading && error && (

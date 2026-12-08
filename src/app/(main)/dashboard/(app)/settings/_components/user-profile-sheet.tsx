@@ -241,7 +241,7 @@ export function UserProfileSheet({
           {isLoadingStats && (
             <div className="text-muted-foreground flex items-center justify-center py-8">
               <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              <span className="text-xs">載入報修統計中...</span>
+              <span className="text-xs">載入報修統計中…</span>
             </div>
           )}
 

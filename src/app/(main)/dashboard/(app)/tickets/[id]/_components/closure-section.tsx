@@ -46,7 +46,7 @@ export function ClosureSection({ ticketId }: ClosureSectionProps) {
             </label>
             <Textarea
               id="closure-summary"
-              placeholder="說明維修方式、更換零件或建議事項..."
+              placeholder="說明維修方式、更換零件或建議事項…"
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               rows={3}
@@ -69,7 +69,7 @@ export function ClosureSection({ ticketId }: ClosureSectionProps) {
               disabled={isSubmitting}
             >
               {isSubmitting ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
-              <span>{isSubmitting ? "結案處理中..." : "提交結案"}</span>
+              <span>{isSubmitting ? "結案處理中…" : "提交結案"}</span>
             </Button>
           </div>
         </form>

@@ -5,6 +5,7 @@ import { startTransition, useActionState, useEffect, useRef, useState } from "re
 import { useRouter } from "next/navigation";
 
 import { AlertCircleIcon, ArrowLeftIcon } from "lucide-react";
+import { toast } from "sonner";
 
 import { TurnstileWidget, type TurnstileWidgetHandle } from "@/components/turnstile/turnstile-widget";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import type { LocationCatalogBuilding } from "@/lib/locations";
+import { TURNSTILE_ERROR_MESSAGE } from "@/lib/turnstile";
 
 import { type FormState, submitReport } from "../actions";
 import { DuplicateHintsDialog } from "./duplicate-hints";
@@ -164,7 +166,11 @@ export function ReportForm({
 
   const submitForm = (confirmNoDuplicate = false) => {
     const form = formRef.current;
-    if (!form || isPending || !captchaToken) return;
+    if (!form || isPending) return;
+    if (!captchaToken) {
+      toast.error(TURNSTILE_ERROR_MESSAGE);
+      return;
+    }
 
     const formData = new FormData(form);
     if (confirmNoDuplicate) formData.set("confirmed_no_duplicate", "on");
@@ -228,7 +234,7 @@ export function ReportForm({
         {state.error && !state.duplicateHints?.length && (
           <div className="border-destructive/30 bg-destructive/10 text-foreground flex items-center gap-2.5 rounded-lg border p-3.5 text-sm">
             <AlertCircleIcon className="text-destructive size-4 shrink-0" />
-            <span>{state.error}</span>
+            <span role="alert">{state.error}</span>
           </div>
         )}
 
@@ -377,7 +383,7 @@ export function ReportForm({
             name="description"
             aria-invalid={!!state.fieldErrors?.description}
             aria-describedby={state.fieldErrors?.description ? errorIdForField("description") : undefined}
-            placeholder="請詳細描述設備故障或設施損壞狀況..."
+            placeholder="請詳細描述設備故障或設施損壞狀況…"
             className="min-h-24"
           />
           <FieldError id={errorIdForField("description")}>{state.fieldErrors?.description}</FieldError>
@@ -427,6 +433,7 @@ export function ReportForm({
                 id="reporter_email"
                 name="reporter_email"
                 type="email"
+                spellCheck={false}
                 autoComplete="email"
                 aria-invalid={!!state.fieldErrors?.reporter_email}
                 aria-describedby={state.fieldErrors?.reporter_email ? errorIdForField("reporter_email") : undefined}
@@ -456,11 +463,11 @@ export function ReportForm({
         <TurnstileWidget ref={turnstileRef} onSuccess={setCaptchaToken} onExpire={() => setCaptchaToken(null)} />
         <input type="hidden" name="cf-turnstile-response" value={captchaToken ?? ""} />
 
-        <Button type="submit" disabled={isPending || !captchaToken} className="h-11 w-full text-base font-medium">
+        <Button type="submit" disabled={isPending} className="h-11 w-full text-base font-medium">
           {isPending ? (
             <>
               <Spinner className="mr-2 size-4" />
-              處理中...
+              處理中…
             </>
           ) : (
             "送出報修單"

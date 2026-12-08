@@ -52,7 +52,7 @@ export function TicketNotFound({ ticketId }: TicketNotFoundProps) {
           <form onSubmit={handleSearch} className="flex gap-2">
             <Input
               id="ticket-search-notfound"
-              placeholder="輸入工單編號查詢..."
+              placeholder="輸入工單編號查詢…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               className="flex-1"

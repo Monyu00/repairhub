@@ -108,7 +108,7 @@ export function TicketNotesSection({ ticketId, notes, canAddNote }: TicketNotesS
               </label>
               <Textarea
                 id="progress-note-input"
-                placeholder="輸入檢測說明、叫修零件或最新處置狀況..."
+                placeholder="輸入檢測說明、叫修零件或最新處置狀況…"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
                 rows={2}
@@ -124,7 +124,7 @@ export function TicketNotesSection({ ticketId, notes, canAddNote }: TicketNotesS
                 disabled={isSubmitting || !content.trim()}
               >
                 {isSubmitting ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
-                <span>{isSubmitting ? "送出中..." : "新增備註"}</span>
+                <span>{isSubmitting ? "送出中…" : "新增備註"}</span>
               </Button>
             </div>
           </form>

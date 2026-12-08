@@ -75,7 +75,14 @@ export function UserCreateSuccessDialog({ open, onOpenChange, email, password }:
               <div className="text-muted-foreground mb-1 text-xs font-medium">登入帳號 (Email)</div>
               <div className="bg-background flex items-center justify-between gap-2 rounded-md border px-3 py-2 font-mono text-sm">
                 <span className="truncate select-all">{email}</span>
-                <Button type="button" variant="ghost" size="icon-xs" onClick={handleCopyEmail} title="複製 Email">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={handleCopyEmail}
+                  aria-label="複製 Email"
+                  title="複製 Email"
+                >
                   {copiedEmail ? <Check className="text-success-text h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 </Button>
               </div>
@@ -85,7 +92,14 @@ export function UserCreateSuccessDialog({ open, onOpenChange, email, password }:
               <div className="text-muted-foreground mb-1 text-xs font-medium">初始登入密碼</div>
               <div className="bg-background text-primary flex items-center justify-between gap-2 rounded-md border px-3 py-2 font-mono text-sm font-semibold">
                 <span className="truncate select-all">{password}</span>
-                <Button type="button" variant="ghost" size="icon-xs" onClick={handleCopyPassword} title="複製密碼">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={handleCopyPassword}
+                  aria-label="複製密碼"
+                  title="複製密碼"
+                >
                   {copiedPassword ? (
                     <Check className="text-success-text h-3.5 w-3.5" />
                   ) : (

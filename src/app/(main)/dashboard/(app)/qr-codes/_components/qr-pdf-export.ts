@@ -1,9 +1,8 @@
-import QRCode from "qrcode";
 import { toast } from "sonner";
 
 import { formatCompactDate } from "@/lib/formatters";
 
-import type { PrintableQRItem } from "./types";
+import { type PrintableQRItem, QR_CODE_COLOR, QR_CODE_ERROR_CORRECTION } from "./types";
 
 /**
  * Renders a single printable QR card onto an offscreen canvas at high resolution (300 DPI equivalent)
@@ -63,14 +62,12 @@ export async function renderCardToCanvas(item: PrintableQRItem): Promise<string>
   ctx.stroke();
 
   // 4. Generate & Draw QR Code Image
+  const { default: QRCode } = await import("qrcode");
   const qrDataUrl = await QRCode.toDataURL(item.url, {
     width: 440,
     margin: 1,
-    errorCorrectionLevel: "M",
-    color: {
-      dark: "#000000",
-      light: "#ffffff",
-    },
+    errorCorrectionLevel: QR_CODE_ERROR_CORRECTION,
+    color: QR_CODE_COLOR,
   });
 
   const qrImage = new Image();

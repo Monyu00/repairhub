@@ -124,7 +124,14 @@ function SortableSpaceRow({ space, isDisabled, onEdit, onDelete }: SortableSpace
       </TableCell>
       <TableCell className="w-[120px] text-right">
         <div className="flex items-center justify-end gap-1">
-          <Button variant="ghost" size="icon" className="size-11 sm:size-8" onClick={onEdit} title="編輯空間">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-11 sm:size-8"
+            onClick={onEdit}
+            aria-label="編輯空間"
+            title="編輯空間"
+          >
             <Edit2 />
             <span className="sr-only">編輯空間</span>
           </Button>
@@ -231,7 +238,14 @@ function SortableBuildingCard({
               <Plus />
               新增空間
             </Button>
-            <Button variant="ghost" size="icon" className="size-11 sm:size-8" onClick={onEditBuilding} title="編輯地點">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 sm:size-8"
+              onClick={onEditBuilding}
+              aria-label="編輯地點"
+              title="編輯地點"
+            >
               <Edit2 />
               <span className="sr-only">編輯地點</span>
             </Button>
@@ -612,7 +626,7 @@ export function LocationManagement({ initialBuildings }: LocationManagementProps
               <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2" />
               <Input
                 type="search"
-                placeholder="搜尋地點名稱、代碼或空間..."
+                placeholder="搜尋地點名稱、代碼或空間…"
                 aria-label="搜尋地點名稱、代碼或空間"
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}

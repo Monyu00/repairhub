@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 
 import { Check, Copy, Download, ExternalLink, QrCode, Wrench } from "lucide-react";
-import QRCode from "qrcode";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -13,8 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 
-import { downloadCardImage } from "./qr-pdf-export";
-import type { PrintableQRItem } from "./types";
+import { type PrintableQRItem, QR_CODE_COLOR, QR_CODE_ERROR_CORRECTION } from "./types";
 
 interface QRCardProps {
   item: PrintableQRItem;
@@ -24,6 +22,7 @@ const qrDataUrlCache = new Map<string, string>();
 
 export function QRCard({ item }: QRCardProps) {
   const [qrDataUrl, setQrDataUrl] = useState<string>(() => qrDataUrlCache.get(item.url) ?? "");
+  const [qrError, setQrError] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
 
@@ -31,26 +30,27 @@ export function QRCard({ item }: QRCardProps) {
     const cachedDataUrl = qrDataUrlCache.get(item.url);
     if (cachedDataUrl !== undefined) {
       setQrDataUrl(cachedDataUrl);
+      setQrError(false);
       return;
     }
 
     let isMounted = true;
-    QRCode.toDataURL(item.url, {
-      width: 320,
-      margin: 1,
-      errorCorrectionLevel: "M",
-      color: {
-        dark: "#000000",
-        light: "#ffffff",
-      },
-    })
-      .then((url) => {
-        qrDataUrlCache.set(item.url, url);
-        if (isMounted) setQrDataUrl(url);
-      })
-      .catch((err) => {
-        console.error("Failed to generate QR Code:", err);
+    setQrError(false);
+
+    void (async () => {
+      const { default: QRCode } = await import("qrcode");
+      const url = await QRCode.toDataURL(item.url, {
+        width: 320,
+        margin: 1,
+        errorCorrectionLevel: QR_CODE_ERROR_CORRECTION,
+        color: QR_CODE_COLOR,
       });
+      qrDataUrlCache.set(item.url, url);
+      if (isMounted) setQrDataUrl(url);
+    })().catch((err) => {
+      console.error("Failed to generate QR Code:", err);
+      if (isMounted) setQrError(true);
+    });
 
     return () => {
       isMounted = false;
@@ -72,6 +72,7 @@ export function QRCard({ item }: QRCardProps) {
     if (isDownloading) return;
     setIsDownloading(true);
     try {
+      const { downloadCardImage } = await import("./qr-pdf-export");
       await downloadCardImage(item);
     } finally {
       setIsDownloading(false);
@@ -158,8 +159,14 @@ export function QRCard({ item }: QRCardProps) {
             className="size-36 object-contain sm:size-40"
           />
         ) : (
-          <div className="bg-muted/40 text-muted-foreground flex size-36 items-center justify-center sm:size-40">
-            <QrCode className="size-8 animate-pulse opacity-40" />
+          <div className="bg-muted/40 text-muted-foreground flex size-36 flex-col items-center justify-center gap-1 sm:size-40">
+            {qrError ? (
+              <p role="alert" className="px-2 text-center text-xs">
+                QR Code 產生失敗
+              </p>
+            ) : (
+              <QrCode className="size-8 animate-pulse opacity-40" />
+            )}
           </div>
         )}
       </div>

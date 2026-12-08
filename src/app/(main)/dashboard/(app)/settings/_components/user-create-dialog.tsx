@@ -121,6 +121,7 @@ export function UserCreateDialog({ open, onOpenChange, onCreated }: UserCreateDi
               <Input
                 id="create-email"
                 type="email"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="user@example.com"

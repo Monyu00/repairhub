@@ -187,6 +187,7 @@ export function LoginForm({ redirectTo }: LoginFormProps) {
                     value={field.value ?? ""}
                     id="login-email"
                     type="email"
+                    spellCheck={false}
                     autoComplete="email"
                     aria-invalid={fieldState.invalid}
                   />
@@ -228,7 +229,7 @@ export function LoginForm({ redirectTo }: LoginFormProps) {
             onSuccess={setCaptchaToken}
             onExpire={() => setCaptchaToken(null)}
           />
-          <Button className="w-full" type="submit" disabled={loading || !captchaToken}>
+          <Button className="w-full" type="submit" disabled={loading}>
             {loading ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
             登入
           </Button>
@@ -262,6 +263,7 @@ export function LoginForm({ redirectTo }: LoginFormProps) {
                     value={field.value ?? ""}
                     id="register-email"
                     type="email"
+                    spellCheck={false}
                     autoComplete="email"
                     aria-invalid={fieldState.invalid}
                   />
@@ -314,7 +316,7 @@ export function LoginForm({ redirectTo }: LoginFormProps) {
             onSuccess={setCaptchaToken}
             onExpire={() => setCaptchaToken(null)}
           />
-          <Button className="w-full" type="submit" disabled={loading || !captchaToken}>
+          <Button className="w-full" type="submit" disabled={loading}>
             {loading ? <Loader2 className="mr-2 size-4 animate-spin" /> : null}
             註冊帳號
           </Button>

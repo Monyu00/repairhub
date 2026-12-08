@@ -301,7 +301,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
         renderActiveView()
       ) : (
         <div className="text-muted-foreground flex min-h-64 items-center justify-center rounded-xl border border-dashed text-sm">
-          載入維修看板中...
+          載入維修看板中…
         </div>
       )}
 
@@ -368,7 +368,7 @@ function KanbanColumnPanel({
         {isLoading && (
           <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-xs">
             <Spinner className="text-primary size-4" />
-            <span>載入待處理案件中...</span>
+            <span>載入待處理案件中…</span>
           </div>
         )}
         {!isLoading && tickets.length === 0 && (
