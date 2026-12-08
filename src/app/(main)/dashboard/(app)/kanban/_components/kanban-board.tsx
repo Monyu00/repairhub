@@ -367,7 +367,7 @@ function KanbanColumnPanel({
         )}
       >
         <ScrollArea className="h-full">
-          <div className="space-y-3 pr-1">
+          <div className="flex flex-col gap-3 pr-1">
             {isLoading && (
               <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-xs">
                 <Spinner className="text-primary size-4" />
