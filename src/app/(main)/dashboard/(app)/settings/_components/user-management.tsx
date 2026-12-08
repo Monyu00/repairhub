@@ -491,7 +491,7 @@ export function UserManagement({ initialUsers, categories, initialTechnicianCate
             <div className="relative flex-1">
               <Search className="text-muted-foreground absolute top-2.5 left-2.5 h-4 w-4" />
               <Input
-                placeholder="搜尋姓名、Email、部門或電話..."
+                placeholder="搜尋姓名、Email、部門或電話…"
                 aria-label="搜尋姓名、Email、部門或電話"
                 className="h-9 pl-9"
                 value={searchQuery}
@@ -756,7 +756,13 @@ export function UserManagement({ initialUsers, categories, initialTechnicianCate
                           {/* Meatballs dropdown action menu */}
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon-sm" className="h-8 w-8 p-0" title="操作選項">
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                className="h-8 w-8 p-0"
+                                aria-label="操作選項"
+                                title="操作選項"
+                              >
                                 <MoreHorizontal className="h-4 w-4" />
                                 <span className="sr-only">開啟操作選單</span>
                               </Button>

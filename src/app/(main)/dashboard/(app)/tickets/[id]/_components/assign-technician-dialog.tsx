@@ -102,7 +102,7 @@ export function AssignTechnicianDialog({ ticketId, ticketCategory }: AssignTechn
       return (
         <div className="flex items-center justify-center py-4">
           <Loader2 className="text-muted-foreground size-5 animate-spin" />
-          <span className="text-muted-foreground ml-2 text-xs">載入技師列表...</span>
+          <span className="text-muted-foreground ml-2 text-xs">載入技師列表…</span>
         </div>
       );
     }
@@ -114,7 +114,7 @@ export function AssignTechnicianDialog({ ticketId, ticketCategory }: AssignTechn
     return (
       <Select value={selectedTechId} onValueChange={setSelectedTechId} disabled={isSubmitting}>
         <SelectTrigger className="w-full text-xs sm:text-sm" aria-label="選擇維修技師">
-          <SelectValue placeholder="請選擇技師...">{selectedTechnician?.displayName}</SelectValue>
+          <SelectValue placeholder="請選擇技師…">{selectedTechnician?.displayName}</SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>

@@ -67,7 +67,7 @@ export function CompletionDialog({ ticket, onClose, onCompleted }: CompletionDia
               <FieldLabel htmlFor="kanban-completion-summary">完工說明與備註 (選填)</FieldLabel>
               <Textarea
                 id="kanban-completion-summary"
-                placeholder="說明維修方式、更換零件或建議事項..."
+                placeholder="說明維修方式、更換零件或建議事項…"
                 value={summary}
                 onChange={(e) => setSummary(e.target.value)}
                 rows={3}
@@ -89,7 +89,7 @@ export function CompletionDialog({ ticket, onClose, onCompleted }: CompletionDia
             </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting ? <Spinner data-icon="inline-start" /> : <CheckCircle2 data-icon="inline-start" />}
-              <span>{isSubmitting ? "送出中..." : "送出完工"}</span>
+              <span>{isSubmitting ? "送出中…" : "送出完工"}</span>
             </Button>
           </DialogFooter>
         </form>

@@ -263,7 +263,30 @@ These serve as the fallback; there is no separate default.css file. */
 }
 
 html {
-  overscroll-behavior: none;
+  /* Suppress desktop rubber-banding while preserving mobile pull-to-refresh. */
+  @media (hover: hover) and (pointer: fine) {
+    overscroll-behavior: none;
+  }
+}
+
+:where(
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="sheet-content"],
+  [data-slot="drawer-content"]
+) {
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 .disable-transitions * {

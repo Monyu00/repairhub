@@ -216,6 +216,7 @@ export function ReporterActions({ ticketId }: ReporterActionsProps) {
                 <Input
                   id="reporter-email"
                   type="email"
+                  spellCheck={false}
                   placeholder="請輸入報修時使用的電子郵件"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -246,7 +247,10 @@ export function ReporterActions({ ticketId }: ReporterActionsProps) {
 
               {/* Error display */}
               {error && (
-                <div className="border-destructive/30 bg-destructive/5 text-foreground rounded-lg border px-3 py-2 text-sm">
+                <div
+                  role="alert"
+                  className="border-destructive/30 bg-destructive/5 text-foreground rounded-lg border px-3 py-2 text-sm"
+                >
                   {error}
                 </div>
               )}
@@ -258,11 +262,7 @@ export function ReporterActions({ ticketId }: ReporterActionsProps) {
               <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={isPending}>
                 取消
               </Button>
-              <Button
-                onClick={handleSubmit}
-                disabled={isPending || !captchaToken || !email.trim() || (!isConfirm && !feedback.trim())}
-                variant={isConfirm ? "default" : "destructive"}
-              >
+              <Button onClick={handleSubmit} disabled={isPending} variant={isConfirm ? "default" : "destructive"}>
                 {isPending && (
                   <>
                     <Loader2Icon className="mr-1.5 size-4 animate-spin" />

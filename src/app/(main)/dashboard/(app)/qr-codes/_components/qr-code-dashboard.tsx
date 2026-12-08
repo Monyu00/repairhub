@@ -11,7 +11,6 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTi
 import type { LocationCatalogBuilding } from "@/lib/locations";
 
 import { QRCard } from "./qr-card";
-import { exportQRCodesToPDF } from "./qr-pdf-export";
 import { QRSelectionPanel } from "./qr-selection-panel";
 import type { EquipmentOption, PrintableQRItem, QRTargetType } from "./types";
 
@@ -135,6 +134,7 @@ export function QRCodeDashboard({ buildings, equipment, defaultTab }: QRCodeDash
   const handleExportPDF = async () => {
     if (printableItems.length === 0) return;
     const prefix = targetType === "spaces" ? "空間" : "設備";
+    const { exportQRCodesToPDF } = await import("./qr-pdf-export");
     await exportQRCodesToPDF(printableItems, prefix);
   };
 

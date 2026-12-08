@@ -81,7 +81,7 @@ export function EquipmentDeleteDialog({ open, onOpenChange, equipment, onSuccess
               {isChecking && (
                 <div className="text-muted-foreground flex items-center gap-2 pt-1 text-xs">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  檢查報修紀錄中...
+                  檢查報修紀錄中…
                 </div>
               )}
               {!isChecking && ticketCount > 0 && (

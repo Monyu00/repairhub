@@ -145,7 +145,7 @@ export function AdminActions({ ticketId, ticketCategory, capabilities }: AdminAc
             <div className="py-4">
               <Textarea
                 aria-label="取消原因"
-                placeholder="輸入取消原因（例如：重複報修、資訊不齊全、已現場自行修復...）"
+                placeholder="輸入取消原因（例如：重複報修、資訊不齊全、已現場自行修復…）"
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
                 rows={3}

@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { TURNSTILE_ERROR_MESSAGE } from "@/lib/turnstile";
 import { changeMyPassword } from "@/server/personal-settings/actions";
 import { changePasswordFormSchema } from "@/server/personal-settings/input";
 
@@ -36,6 +37,11 @@ export function AccountSecurityCard({ mustChangePassword, onSaved }: AccountSecu
   });
 
   async function onSubmit(data: z.infer<typeof changePasswordFormSchema>) {
+    if (!captchaToken) {
+      setFormError(TURNSTILE_ERROR_MESSAGE);
+      return;
+    }
+
     setLoading(true);
     setFormError(null);
 
@@ -158,7 +164,7 @@ export function AccountSecurityCard({ mustChangePassword, onSaved }: AccountSecu
           <TurnstileWidget ref={turnstileRef} onSuccess={setCaptchaToken} onExpire={() => setCaptchaToken(null)} />
 
           <div className="flex justify-end">
-            <Button type="submit" disabled={loading || !captchaToken}>
+            <Button type="submit" disabled={loading}>
               {loading ? (
                 <Loader2 data-icon="inline-start" className="animate-spin" />
               ) : (

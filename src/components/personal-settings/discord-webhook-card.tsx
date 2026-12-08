@@ -151,7 +151,7 @@ export function DiscordWebhookCard({ profile, onSaved }: DiscordWebhookCardProps
                   }
                   inputMode="url"
                   onChange={(event) => setWebhookUrl(event.target.value)}
-                  placeholder="https://discord.com/api/webhooks/..."
+                  placeholder="https://discord.com/api/webhooks/…"
                   required
                   spellCheck={false}
                   type="url"

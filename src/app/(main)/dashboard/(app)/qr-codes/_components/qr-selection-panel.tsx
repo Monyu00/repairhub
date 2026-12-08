@@ -341,7 +341,7 @@ export function QRSelectionPanel({
           <Search className="text-muted-foreground absolute top-2.5 left-2.5 size-4" />
           <Input
             type="text"
-            placeholder={targetType === "spaces" ? "搜尋地點名稱、空間名稱或樓層..." : "搜尋設備名稱、編號或空間..."}
+            placeholder={targetType === "spaces" ? "搜尋地點名稱、空間名稱或樓層…" : "搜尋設備名稱、編號或空間…"}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="pr-8 pl-8.5 text-sm"

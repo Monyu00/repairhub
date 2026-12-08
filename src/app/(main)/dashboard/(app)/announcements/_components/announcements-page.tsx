@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
+
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { Edit2, Globe, Lock, Pin, Plus, Radio, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,10 +36,48 @@ type FilterStatus = "all" | "active" | "expired" | "pinned";
 
 export function AnnouncementsPage({ initialAnnouncements }: AnnouncementsPageProps) {
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(initialAnnouncements);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<FilterStatus>("all");
-  const [categoryFilter, setCategoryFilter] = useState<string>("all");
-  const [audienceFilter, setAudienceFilter] = useState<string>("all");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [, startTransition] = useTransition();
+
+  const searchQuery = searchParams.get("q") ?? "";
+  const rawStatusFilter = searchParams.get("status");
+  const statusFilter: FilterStatus =
+    rawStatusFilter === "active" || rawStatusFilter === "expired" || rawStatusFilter === "pinned"
+      ? rawStatusFilter
+      : "all";
+  const categoryFilter = searchParams.get("category") ?? "all";
+  const audienceFilter = searchParams.get("audience") ?? "all";
+  const [searchInput, setSearchInput] = useState(searchQuery);
+
+  const updateParams = useCallback(
+    (updates: Record<string, string | null>) => {
+      const params = new URLSearchParams(searchParams.toString());
+      for (const [key, value] of Object.entries(updates)) {
+        if (value === null || value === "" || value === "all") {
+          params.delete(key);
+        } else {
+          params.set(key, value);
+        }
+      }
+
+      startTransition(() => router.push(params.size > 0 ? `${pathname}?${params.toString()}` : pathname));
+    },
+    [pathname, router, searchParams],
+  );
+
+  useEffect(() => {
+    setSearchInput(searchQuery);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const currentQuery = searchQuery.trim();
+    if (searchInput.trim() === currentQuery) return;
+
+    const timer = setTimeout(() => updateParams({ q: searchInput.trim() || null }), 300);
+    return () => clearTimeout(timer);
+  }, [searchInput, searchQuery, updateParams]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingAnnouncement, setEditingAnnouncement] = useState<AnnouncementItem | null>(null);
@@ -236,7 +276,7 @@ export function AnnouncementsPage({ initialAnnouncements }: AnnouncementsPagePro
                 placeholder="搜尋公告標題或內容關鍵字…"
                 aria-label="搜尋公告標題或內容關鍵字"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => setSearchInput(e.target.value)}
                 className="pl-9"
               />
             </div>
@@ -246,7 +286,7 @@ export function AnnouncementsPage({ initialAnnouncements }: AnnouncementsPagePro
                 <button
                   type="button"
                   aria-pressed={statusFilter === "all"}
-                  onClick={() => setStatusFilter("all")}
+                  onClick={() => updateParams({ status: null })}
                   className={`focus-visible:ring-ring rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden ${
                     statusFilter === "all"
                       ? "bg-background text-foreground shadow-xs"
@@ -258,7 +298,7 @@ export function AnnouncementsPage({ initialAnnouncements }: AnnouncementsPagePro
                 <button
                   type="button"
                   aria-pressed={statusFilter === "active"}
-                  onClick={() => setStatusFilter("active")}
+                  onClick={() => updateParams({ status: "active" })}
                   className={`focus-visible:ring-ring rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden ${
                     statusFilter === "active"
                       ? "bg-background text-foreground shadow-xs"
@@ -270,7 +310,7 @@ export function AnnouncementsPage({ initialAnnouncements }: AnnouncementsPagePro
                 <button
                   type="button"
                   aria-pressed={statusFilter === "pinned"}
-                  onClick={() => setStatusFilter("pinned")}
+                  onClick={() => updateParams({ status: "pinned" })}
                   className={`focus-visible:ring-ring rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden ${
                     statusFilter === "pinned"
                       ? "bg-background text-foreground shadow-xs"
@@ -282,7 +322,7 @@ export function AnnouncementsPage({ initialAnnouncements }: AnnouncementsPagePro
                 <button
                   type="button"
                   aria-pressed={statusFilter === "expired"}
-                  onClick={() => setStatusFilter("expired")}
+                  onClick={() => updateParams({ status: "expired" })}
                   className={`focus-visible:ring-ring rounded-md px-2.5 py-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-hidden ${
                     statusFilter === "expired"
                       ? "bg-background text-foreground shadow-xs"
@@ -295,7 +335,7 @@ export function AnnouncementsPage({ initialAnnouncements }: AnnouncementsPagePro
 
               <select
                 value={categoryFilter}
-                onChange={(e) => setCategoryFilter(e.target.value)}
+                onChange={(e) => updateParams({ category: e.target.value })}
                 aria-label="公告分類篩選"
                 className="border-border bg-background text-foreground focus-visible:ring-ring h-8 rounded-lg border px-2.5 text-xs focus-visible:ring-2 focus-visible:outline-hidden"
               >
@@ -308,7 +348,7 @@ export function AnnouncementsPage({ initialAnnouncements }: AnnouncementsPagePro
 
               <select
                 value={audienceFilter}
-                onChange={(e) => setAudienceFilter(e.target.value)}
+                onChange={(e) => updateParams({ audience: e.target.value })}
                 aria-label="公告受眾篩選"
                 className="border-border bg-background text-foreground focus-visible:ring-ring h-8 rounded-lg border px-2.5 text-xs focus-visible:ring-2 focus-visible:outline-hidden"
               >

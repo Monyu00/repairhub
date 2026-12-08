@@ -101,6 +101,7 @@ export function ForgotPasswordForm() {
                 value={field.value ?? ""}
                 id="forgot-email"
                 type="email"
+                spellCheck={false}
                 autoComplete="email"
                 aria-invalid={fieldState.invalid}
               />
@@ -110,7 +111,7 @@ export function ForgotPasswordForm() {
         />
       </FieldGroup>
       <TurnstileWidget ref={turnstileRef} onSuccess={setCaptchaToken} onExpire={() => setCaptchaToken(null)} />
-      <Button className="w-full" type="submit" disabled={loading || !captchaToken}>
+      <Button className="w-full" type="submit" disabled={loading}>
         {loading ? <Loader2 className="mr-2 size-4 animate-spin" /> : <Mail className="mr-2 size-4" />}
         寄送密碼重設信
       </Button>

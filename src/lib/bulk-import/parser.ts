@@ -1,4 +1,4 @@
-import * as ExcelJS from "exceljs";
+import type { CellValue, Worksheet } from "exceljs";
 
 import { parseCsv } from "./csv";
 import { BUILDING_HEADERS, BULK_IMPORT_MAX_FILE_SIZE, BULK_IMPORT_MAX_ROWS, SPACE_HEADERS } from "./types";
@@ -99,6 +99,7 @@ async function readWorkbookTables(
   file: File,
   sheetNames: readonly string[],
 ): Promise<Partial<Record<string, SpreadsheetRows>>> {
+  const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(await file.arrayBuffer());
 
@@ -112,7 +113,7 @@ async function readWorkbookTables(
   return tables;
 }
 
-function extractWorksheet(worksheet: ExcelJS.Worksheet): SpreadsheetRows {
+function extractWorksheet(worksheet: Worksheet): SpreadsheetRows {
   const headerRow = worksheet.getRow(1);
   const headers = worksheet.rowCount > 0 ? headerRow.values : [];
   const headerMap = new Map<number, string>();
@@ -149,7 +150,7 @@ function validateHeaders(rows: SpreadsheetRows, requiredHeaders: readonly string
   }
 }
 
-function cellText(value: ExcelJS.CellValue): string {
+function cellText(value: CellValue): string {
   if (value == null) return "";
   if (value instanceof Date) return formatLocalDate(value);
   if (typeof value === "object") {
