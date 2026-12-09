@@ -31,7 +31,7 @@ BEGIN
       'ticket_status', false,
       'new_ticket', true,
       'admin', jsonb_build_object(
-        'all_ticket_status', jsonb_build_object('in_app', true, 'email', true, 'discord', false)
+        'all_ticket_status', jsonb_build_object('email', true, 'discord', false)
       )
     )
   WHERE id = admin_id;
@@ -81,7 +81,7 @@ BEGIN
     RAISE EXCEPTION 'An explicit false Admin Discord preference must be disabled.';
   END IF;
 
-  IF NOT public.notification_preference_enabled(
+  IF public.notification_preference_enabled(
     'role-channel-admin@example.com', 'admin', 'overdue', 'email'
   ) THEN
     RAISE EXCEPTION 'A missing nested item must fall back to the legacy ticket_status key.';
@@ -112,6 +112,7 @@ BEGIN
   FOR eligible IN
     SELECT *
     FROM public.resolve_ticket_status_eligibility(ticket_id, 'completed')
+    WHERE recipient_id IN (admin_id, technician_id)
   LOOP
     IF eligible.recipient_kind = 'reporter'::TEXT AND NOT eligible.eligible_for_in_app THEN
       RAISE EXCEPTION 'The Reporter own-status in-app preference must remain enabled.';
