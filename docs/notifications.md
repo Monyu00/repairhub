@@ -8,9 +8,11 @@ Issue #89 加入 `new_ticket` 事件：Ticket 會在必要資料與報修照片�
 
 同一 readiness 點也會產生 `report_submitted` Submission Confirmation：以 `reporter_email` 為收件人，歸入 Reporter 的 own-status 偏好項目，讓匿名報修者也收到報修成功確認。
 
+Ticket 通知使用 Recipient Role 決定收件者語意：Technician 自主接單建立 `in_progress`，管理員指派才建立 `assigned`；同一個 Account 同時是 Reporter 與 Technician 時，兩種 role 可各自建立 Email Delivery。Email copy 由 event type 與 recipient role 決定，不使用 fallback；`notification_log` 保存 `recipient_role`，claim RPC 會回傳給 `send-ticket-email`。
+
 ## Discord 社交通知
 
-Issue #209 讓個人設定綁定一個自己的 Discord Webhook。Database 沿用同一份 `notification_log`，新增 `channel` 與 `target_fingerprint`：Email row 仍以 event + recipient Email 為單位，Social row 以 event + Discord Webhook target 為單位，因此多個 Account 綁定同一個 target 時同一事件只建立一筆 Social Delivery。
+Issue #209 讓個人設定綁定一個自己的 Discord Webhook。Database 沿用同一份 `notification_log`，新增 `channel`、`target_fingerprint` 與 `recipient_role`：Email row 以 event + recipient Email + recipient role 為單位，Social row 以 event + Discord Webhook target 為單位，因此多個 Account 綁定同一個 target 時同一事件只建立一筆 Social Delivery。
 
 綁定前會先 POST 一則測試訊息，只用 `service_role` 保存 URL、不可逆 SHA-256 fingerprint 與 default-off 的 Social Notification Switch；personal settings 只顯示是否綁定，不會回傳或記錄 URL。綁定嘗試由 `reserve_social_webhook_attempt` 以 15 分鐘最多 5 次把關。
 
@@ -98,6 +100,7 @@ SQL integration smoke check 位於 `supabase/tests/notification_foundation_smoke
 Retry 行為的 SQL integration smoke check 位於 `supabase/tests/notification_retry_smoke.sql`，同樣會在交易內驗證 claim、attempt limit 與 cron scheduling 後 `ROLLBACK`。
 新 Ticket 收件人篩選的 SQL integration smoke check 位於 `supabase/tests/new_ticket_notification_smoke.sql`，會在交易內驗證 readiness gate、active/subscribed Technician 篩選與 delivery 去重後 `ROLLBACK`。
 Role/channel 偏好與 status eligibility 的 SQL smoke check 位於 `supabase/tests/role_channel_notification_preferences_smoke.sql`，會在交易內驗證 nested override、legacy fallback 與 role/channel eligibility 後 `ROLLBACK`。
+Role-aware claim/assignment 的 SQL smoke check 位於 `supabase/tests/role_aware_ticket_notifications_smoke.sql`，會在交易內驗證 event 語意、三通道收件、recipient role 與 claim RPC 後 `ROLLBACK`。
 社交通知的 Sandbox/DB smoke 位於 `supabase/tests/notification_social_queue_smoke.sql`、`supabase/tests/notification_social_ticket_status_smoke.sql`、`supabase/tests/social_webhook_binding_smoke.sql`；執行時需先套 #210/#211 migration，再於同一 transaction 後 `ROLLBACK`。Edge Function 測試：
 
 ```bash

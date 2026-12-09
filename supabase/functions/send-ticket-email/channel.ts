@@ -4,10 +4,11 @@ import {
   type DeliveryRepository,
   DeliverySendError,
 } from "../_shared/delivery/execution.ts";
-import { renderTicketEmail, type TicketEmailData } from "./templates.ts";
+import { type EmailRecipientRole, renderTicketEmail, type TicketEmailData } from "./templates.ts";
 
 export interface ClaimedEmailDelivery extends ClaimedDelivery {
   recipientEmail: string;
+  recipientRole?: EmailRecipientRole;
 }
 
 export type TicketEmailDisplayData = Omit<TicketEmailData, "trackingUrl">;
@@ -48,7 +49,7 @@ export function createEmailChannel(
       from: options.from,
       replyTo: options.replyTo,
       to: delivery.recipientEmail,
-      ...renderTicketEmail({ ...ticketData, trackingUrl }, eventType),
+      ...renderTicketEmail({ ...ticketData, trackingUrl }, eventType, delivery.recipientRole ?? "reporter"),
       idempotencyKey: `repairhub:delivery:${delivery.id}`,
     }),
   };

@@ -118,6 +118,10 @@ _Avoid_: Notification, message, attempt
 An account's record of one Ticket event shown in the bell dropdown. The recipient depends on the event: subscribed Technicians and Admins receive new Ticket notices, while the assigned Technician, the Ticket's Reporter, and Admins receive status changes. Read state is tracked per notification, and status or assignment notifications do not exclude the event's actor.
 _Avoid_: Notification (ambiguous with Delivery), alert, push
 
+**Recipient Role**:
+The perspective used to interpret one **Delivery**: **Reporter**, **Technician**, or **Admin**. The same Account may have different recipient roles for different events on the same Ticket.
+_Avoid_: sender role, user role (when describing notification wording)
+
 **Submission Confirmation**:
 The Delivery confirming to the Reporter that their Ticket was successfully created. Sent when the Ticket is ready for notifications, separate from the notice sent to subscribed Technicians.
 _Avoid_: 報修成功信, receipt, acknowledgement
@@ -127,7 +131,7 @@ The Delivery sent to Admins when an unresolved Ticket first becomes an **Overdue
 _Avoid_: Overdue alert, late notice
 
 **SLA Extension Notice** (維修延長通知):
-The Delivery sent to Admins when the assigned **Technician** changes a Ticket's **SLA Extension**.
+The Delivery sent to Admins when the assigned **Technician** or an **Admin** changes a Ticket's **SLA Extension**.
 _Avoid_: Delay notice, extension alert
 
 **Notification Preference**:

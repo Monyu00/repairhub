@@ -66,6 +66,9 @@ function createRepository(supabaseUrl: string, serviceKey: string): EmailReposit
         eventType: String(row.event_type),
         eventKey: String(row.event_key),
         recipientEmail: String(row.recipient_email),
+        recipientRole: row.recipient_role === "technician" || row.recipient_role === "admin"
+          ? row.recipient_role
+          : "reporter",
         eventAt: String(row.event_at),
         attemptCount: Number(row.attempt_count),
       };

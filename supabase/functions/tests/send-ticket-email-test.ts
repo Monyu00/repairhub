@@ -7,7 +7,7 @@ import {
   createEmailChannel,
   type TicketEmailDisplayData,
 } from "../send-ticket-email/channel.ts";
-import { renderTicketEmail, ticketStatusLabel } from "../send-ticket-email/templates.ts";
+import { type EmailRecipientRole, renderTicketEmail, ticketStatusLabel } from "../send-ticket-email/templates.ts";
 
 const TICKET_ID = "12345678-1234-1234-1234-123456789abc";
 const TRACKING_URL = `https://repairhub.monyu.dev/track/${TICKET_ID}`;
@@ -30,6 +30,21 @@ function createDelivery(overrides: Partial<ClaimedEmailDelivery> = {}): ClaimedE
     ...overrides,
   };
 }
+
+test("renders in-progress copy by recipient role", () => {
+  const cases = [
+    ["reporter", "案件 #12345678 已開始維修", /您的報修案件已由維修人員開始處理/],
+    ["technician", "案件 #12345678 已由您接手", /您已接手此報修案件/],
+    ["admin", "案件 #12345678 已開始維修", /此報修案件已開始處理/],
+  ] as const;
+
+  for (const [role, subject, intro] of cases) {
+    const message = buildMessage("in_progress", { recipientRole: role as EmailRecipientRole });
+    assert.equal(message.subject, `【南臺校園維修通報系統】${subject}`);
+    assert.match(message.text, intro);
+    assert.match(message.html, intro);
+  }
+});
 
 function createTicketData(overrides: Partial<TicketEmailDisplayData> = {}): TicketEmailDisplayData {
   return {
@@ -90,6 +105,7 @@ test("bounds the new-ticket description and excludes Reporter contact details", 
   const message = buildMessage("new_ticket", {
     eventKey: `ticket:${TICKET_ID}:new_ticket:1761208200`,
     recipientEmail: "technician@example.com",
+    recipientRole: "technician",
   });
 
   assert.equal(message.to, "technician@example.com");
@@ -131,11 +147,13 @@ test("keeps completion, closure, and cancellation Email copy unchanged", () => {
 test("renders assignment and return-to-pending Email copy", () => {
   const cases = [
     ["assigned", "已指派", /管理者已指派此報修案件由您處理/],
-    ["pending", "退回待處理", /案件已退回待處理/],
+    ["pending", "退回待處理", /您的報修案件已退回待處理/],
   ] as const;
 
   for (const [eventType, status, copy] of cases) {
-    const message = buildMessage(eventType);
+    const message = buildMessage(eventType, {
+      recipientRole: eventType === "assigned" ? "technician" : "reporter",
+    });
     assert.equal(message.subject.includes(status), true);
     assert.match(message.text, copy);
     assert.match(message.html, copy);
@@ -143,7 +161,10 @@ test("renders assignment and return-to-pending Email copy", () => {
 });
 
 test("renders overdue Email with current status and overdue days", () => {
-  const message = buildMessage("ticket_overdue", { eventAt: OVERDUE_EVENT_AT }, {
+  const message = buildMessage("ticket_overdue", {
+    eventAt: OVERDUE_EVENT_AT,
+    recipientRole: "admin",
+  }, {
     statusLabel: "待處理",
     updatedAt: OVERDUE_EVENT_AT,
   });
@@ -155,12 +176,12 @@ test("renders overdue Email with current status and overdue days", () => {
   assert.match(message.text, /逾期天數：2 天/);
 });
 
-test("renders technician SLA extension details for Admin", () => {
-  const message = buildMessage("ticket_sla_extended", {}, {
+test("renders SLA extension details for Admin", () => {
+  const message = buildMessage("ticket_sla_extended", { recipientRole: "admin" }, {
     slaExtension: SLA_EXTENSION,
   });
 
-  assert.equal(message.subject, "【南臺校園維修通報系統】技師已延長報修單 #12345678 期限");
+  assert.equal(message.subject, "【南臺校園維修通報系統】報修單 #12345678 維修期限已延長");
   assert.match(message.html, /<strong>新期限：<\/strong>2026\/12\/20 23:59/);
   assert.match(message.html, /<strong>原因：<\/strong>等待零件/);
   assert.match(message.html, /<strong>處理者：<\/strong>技師 A/);
@@ -197,6 +218,7 @@ test("caps the new-ticket description summary at 160 characters", () => {
   const rendered = renderTicketEmail(
     { ...createTicketData({ description: "冷".repeat(200) }), trackingUrl: TRACKING_URL },
     "new_ticket",
+    "technician",
   );
 
   const expectedSummary = `${"冷".repeat(157)}...`;
