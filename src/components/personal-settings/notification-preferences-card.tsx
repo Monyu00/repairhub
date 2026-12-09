@@ -67,6 +67,7 @@ interface NotificationPreferencesCardProps {
 export function NotificationPreferencesCard({ profile, onSaved }: NotificationPreferencesCardProps) {
   const [preferences, setPreferences] = useState(profile.preferences);
   const [isPending, startTransition] = useTransition();
+  const discordEnabled = profile.socialWebhook?.enabled === true;
   const categorySubscriptionText =
     profile.subscribedCategoryCount === 0
       ? "目前沒有訂閱 Category，請聯絡系統管理者設定。"
@@ -120,9 +121,13 @@ export function NotificationPreferencesCard({ profile, onSaved }: NotificationPr
                 <div className="flex flex-col items-center gap-2" key={channel.key}>
                   <Switch
                     id={`pref-${option.key}-${channel.key}`}
-                    checked={preferences[option.key][channel.key]}
+                    checked={
+                      channel.key === "discord"
+                        ? discordEnabled && preferences[option.key].discord
+                        : preferences[option.key][channel.key]
+                    }
                     onCheckedChange={(checked) => toggle(option.key, channel.key, checked)}
-                    disabled={isPending}
+                    disabled={isPending || (channel.key === "discord" && !discordEnabled)}
                     aria-describedby={`pref-${option.key}-description`}
                   />
                   <label
