@@ -156,7 +156,7 @@ async function sendToDiscord(message: DiscordMessage): Promise<{ messageId: stri
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        content: message.content,
+        embeds: message.embeds,
         allowed_mentions: message.allowedMentions,
       }),
       signal: AbortSignal.timeout(10000),

@@ -13,7 +13,7 @@ A separate social queue would duplicate claim, retry, and failure handling. Publ
 - Saving a Webhook requires a successful Discord test POST, HTTPS Discord webhook validation, and per-Account rate limiting; the URL is never read by ordinary account or admin surfaces.
 - Social recipients mirror In-app Notification recipients: active Admins and subscribed active Technicians for new Tickets, plus the assigned Technician and logged-in Reporter for status changes; status actors are not excluded.
 - The existing `ticketStatus`/`newTicket` Notification Preferences still gate events, while a default-off Social Notification Switch gates only this channel.
-- Discord messages use plain text without Reporter contact details or full descriptions, and disable all `@here`, `@everyone`, and user mentions.
+- Discord messages use an Embed whose color and bold title identify the Ticket status, without Reporter contact details or full descriptions, and disable all `@here`, `@everyone`, and user mentions.
 - Binding attempts use a service-only fixed 15-minute window with a maximum of five attempts per Account, enforced by an atomic SQL RPC.
 - Discord 429/5xx and network failures retry through the existing queue policy; other 4xx responses are terminal. Because Discord Webhooks do not provide an idempotency key, a request that succeeds before the queue can record success may be replayed as a duplicate.
 - Production rollout applies the queue migration first, then deploys `send-ticket-social`, and finally merges the UI. The queue cannot create Social Deliveries until users can bind a Webhook, so this order avoids calls to a missing Edge Function.
