@@ -91,7 +91,9 @@ export function NotificationPreferencesCard({ profile, onSaved }: NotificationPr
         toast.error("通知偏好儲存失敗", { description: result.error });
         return;
       }
-      onSaved({ preferences: next });
+      const saved = result.preferences ?? next;
+      setPreferences(saved);
+      onSaved({ preferences: saved });
       toast.success("通知偏好已儲存");
     });
   };

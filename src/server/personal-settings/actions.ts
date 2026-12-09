@@ -14,6 +14,7 @@ import {
   mergeNotificationPreferences,
   notificationPreferencesSchema,
   profileInputSchema,
+  resolveNotificationPreferences,
   socialWebhookSwitchSchema,
   visibleNotificationPreferenceKeys,
 } from "./input";
@@ -35,7 +36,7 @@ export interface MyProfile {
   socialWebhook: { enabled: boolean } | null;
 }
 
-export type ProfileResult = { success: boolean; error?: string };
+export type ProfileResult = { success: boolean; error?: string; preferences?: NotificationPreferences };
 export type AvatarResult = { success: boolean; error?: string; avatarUrl?: string | null };
 
 export interface MyProfileResult {
@@ -298,19 +299,24 @@ export async function updateNotificationPreferences(data: {
     const preferences = mergeNotificationPreferences(profile?.notification_preferences, session.role, items);
 
     // 只寫入目前角色的 nested key；其他角色的既有偏好保留不動。
-    const { error } = await session.supabase
+    const { data: updatedProfile, error } = await session.supabase
       .from("profiles")
       .update({
         notification_preferences: preferences,
       })
-      .eq("id", session.userId);
+      .eq("id", session.userId)
+      .select("notification_preferences")
+      .maybeSingle();
 
-    if (error) {
+    if (error || !updatedProfile) {
       console.error("Failed to update notification preferences:", error);
       return { success: false, error: "更新通知偏好失敗，請稍後再試" };
     }
 
-    return { success: true };
+    return {
+      success: true,
+      preferences: resolveNotificationPreferences(session.role, updatedProfile.notification_preferences),
+    };
   });
 }
 
