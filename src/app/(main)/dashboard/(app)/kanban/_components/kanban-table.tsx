@@ -7,7 +7,6 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { ArrowUpDown, CheckCircle2, ChevronLeftIcon, ChevronRightIcon, ClipboardX } from "lucide-react";
 
-import { toggleTicketSortParam } from "@/app/(main)/dashboard/(app)/tickets/_components/ticket-url-state";
 import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
@@ -18,8 +17,19 @@ import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
 import type { TicketRecord } from "@/server/tickets/query";
 
 import { KanbanCard, KanbanClaimButton } from "./kanban-card";
+import {
+  type KanbanSort,
+  type KanbanSortField,
+  parseKanbanSortParam,
+  toggleKanbanSortParam,
+} from "./kanban-view-state";
 
 const KANBAN_TABLE_PAGE_SIZE = 10;
+
+function ariaSortFor(sort: KanbanSort, field: KanbanSortField) {
+  if (sort.field !== field) return undefined;
+  return sort.ascending ? "ascending" : "descending";
+}
 
 interface KanbanTableViewProps {
   tickets: TicketRecord[];
@@ -40,10 +50,11 @@ export function KanbanTableView({
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
+  const sort = parseKanbanSortParam(searchParams.get("sort") ?? undefined);
 
-  const createSortUrl = () => {
+  const createSortUrl = (field: KanbanSortField) => {
     const params = new URLSearchParams(searchParams.toString());
-    params.set("sort", toggleTicketSortParam(searchParams.get("sort") ?? undefined));
+    params.set("sort", toggleKanbanSortParam(searchParams.get("sort") ?? undefined, field));
     params.delete("page");
     return `${pathname}?${params.toString()}`;
   };
@@ -88,14 +99,23 @@ export function KanbanTableView({
           <TableHeader className="bg-muted/40">
             <TableRow>
               <TableHead className="h-10 w-[110px] text-xs font-semibold">單據編號</TableHead>
-              <TableHead className="h-10 w-[100px] text-xs font-semibold">狀態</TableHead>
+              <TableHead aria-sort={ariaSortFor(sort, "status")} className="h-10 w-[100px] text-xs font-semibold">
+                <Link
+                  href={createSortUrl("status")}
+                  aria-label="切換狀態排序"
+                  className="focus-visible:ring-ring text-foreground rounded-sm outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2"
+                >
+                  狀態
+                  <ArrowUpDown className="ml-0.5 inline size-3" />
+                </Link>
+              </TableHead>
               <TableHead className="h-10 w-[120px] text-xs font-semibold">類別</TableHead>
               <TableHead className="h-10 text-xs font-semibold">地點</TableHead>
               <TableHead className="h-10 min-w-[200px] text-xs font-semibold">報修描述</TableHead>
               <TableHead className="h-10 w-[130px] text-xs font-semibold">通報人</TableHead>
-              <TableHead className="h-10 w-[140px] text-xs font-semibold">
+              <TableHead aria-sort={ariaSortFor(sort, "created_at")} className="h-10 w-[140px] text-xs font-semibold">
                 <Link
-                  href={createSortUrl()}
+                  href={createSortUrl("created_at")}
                   aria-label="切換通報時間排序"
                   className="focus-visible:ring-ring text-foreground rounded-sm outline-none hover:underline hover:underline-offset-4 focus-visible:ring-2"
                 >

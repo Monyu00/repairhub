@@ -37,7 +37,14 @@ import { KanbanCard } from "./kanban-card";
 import { KanbanTableView } from "./kanban-table";
 import { KanbanToolbar } from "./kanban-toolbar";
 import { getKanbanAction, isKanbanColumn, KANBAN_COLUMNS, type KanbanColumn } from "./kanban-transitions";
-import { matchesKanbanSearch, parseKanbanSortParam, parseKanbanViewParam } from "./kanban-view-state";
+import {
+  matchesKanbanSearch,
+  matchesKanbanStatus,
+  parseKanbanSortParam,
+  parseKanbanStatusFilterParam,
+  parseKanbanViewParam,
+  sortKanbanTickets,
+} from "./kanban-view-state";
 
 interface KanbanBoardProps {
   initialTickets: TicketRecord[];
@@ -72,6 +79,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
   const view = parseKanbanViewParam(searchParams.get("view") ?? undefined);
   const query = searchParams.get("q") ?? "";
   const sort = parseKanbanSortParam(searchParams.get("sort") ?? undefined);
+  const statusFilter = parseKanbanStatusFilterParam(searchParams.get("status") ?? undefined);
   const returnTo = searchParams.size > 0 ? `${pathname}?${searchParams.toString()}` : pathname;
 
   const sensors = useSensors(
@@ -180,13 +188,13 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     return all.filter((ticket) => matchesKanbanSearch(ticket, query));
   }, [pendingTickets, tickets, query]);
 
+  const tableTickets = useMemo(() => {
+    return filteredTickets.filter((ticket) => matchesKanbanStatus(ticket, statusFilter));
+  }, [filteredTickets, statusFilter]);
+
   const sortedTickets = useMemo(() => {
-    return [...filteredTickets].sort((left, right) => {
-      const leftTime = left.createdAt ?? "";
-      const rightTime = right.createdAt ?? "";
-      return sort.ascending ? leftTime.localeCompare(rightTime) : rightTime.localeCompare(leftTime);
-    });
-  }, [filteredTickets, sort]);
+    return sortKanbanTickets(tableTickets, sort);
+  }, [tableTickets, sort]);
 
   const updateTicketStatus = useCallback((ticketId: string, status: TicketRecord["status"]) => {
     setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status } : t)));
