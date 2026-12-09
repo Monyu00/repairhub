@@ -106,7 +106,7 @@ async function fetchDashboardSummary(
   const [pendingCount, todayCount, inProgressCount, resolvedRes, openQueue] = await Promise.all([
     countTickets(supabase, { categoryIds, status: ["pending"] }),
     countTickets(supabase, { categoryIds, fromDate: startOfToday }),
-    countTickets(supabase, { categoryIds, status: ["in_progress"], assignedTo }),
+    countTickets(supabase, { assignedTo, status: ["in_progress"] }),
     resolvedQuery,
     queryTickets(supabase, {
       status: ["pending", "in_progress"],

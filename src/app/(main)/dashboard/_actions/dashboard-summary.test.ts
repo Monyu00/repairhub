@@ -127,26 +127,25 @@ test("Dashboard summary counts Technician subscriptions separately from assigned
   assert.equal(summary.pendingCount, 1);
   assert.equal(summary.todayCount, 3);
   assert.equal(summary.inProgressCount, 2);
+  assert.equal(summary.avgResolutionDays, 1);
   assert.equal(summary.openTickets.length, 1);
 
   const headRequests = requests.filter((request) => request.method === "HEAD");
-  const pendingRequest = headRequests.find((request) =>
-    new URL(request.url).searchParams.get("status")?.includes("pending"),
-  );
-  const todayRequest = headRequests.find((request) => !new URL(request.url).searchParams.get("status"));
-  const inProgressRequest = headRequests.find((request) =>
-    new URL(request.url).searchParams.get("status")?.includes("in_progress"),
-  );
+  const param = (request: Request, key: string) => new URL(request.url).searchParams.get(key);
+  const pendingRequest = headRequests.find((request) => param(request, "status")?.includes("pending"));
+  const todayRequest = headRequests.find((request) => param(request, "created_at"));
+  const inProgressRequest = headRequests.find((request) => param(request, "status")?.includes("in_progress"));
+  const resolvedRequest = requests.find((request) => param(request, "select") === "created_at,updated_at");
 
-  assert.ok(pendingRequest && todayRequest && inProgressRequest);
-  assert.equal(new URL(pendingRequest.url).searchParams.get("assigned_to"), null);
-  assert.equal(new URL(todayRequest.url).searchParams.get("assigned_to"), null);
-  assert.equal(new URL(inProgressRequest.url).searchParams.get("assigned_to"), `eq.${technicianId}`);
-  assert.ok(
-    [pendingRequest, todayRequest, inProgressRequest].every(
-      (request) => new URL(request.url).searchParams.get("category_id") === `in.(${categoryId})`,
-    ),
-  );
+  assert.ok(pendingRequest && todayRequest && inProgressRequest && resolvedRequest);
+  assert.equal(param(pendingRequest, "assigned_to"), null);
+  assert.equal(param(todayRequest, "assigned_to"), null);
+  assert.equal(param(inProgressRequest, "assigned_to"), `eq.${technicianId}`);
+  assert.equal(param(inProgressRequest, "category_id"), null);
+  assert.equal(param(resolvedRequest, "assigned_to"), `eq.${technicianId}`);
+  assert.equal(param(resolvedRequest, "status"), "in.(completed,closed)");
+  assert.ok(param(resolvedRequest, "updated_at")?.startsWith("gte."));
+  assert.ok([pendingRequest, todayRequest].every((request) => param(request, "category_id") === `in.(${categoryId})`));
 });
 
 test("Dashboard summary fails closed when a Technician profile or Category lookup is unavailable", async () => {
