@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import Link from "next/link";
 
-import { ChevronDown, ChevronUp, Megaphone, Pin } from "lucide-react";
+import { ArrowRight, ChevronDown, ChevronUp, Megaphone, Pin } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,8 +61,11 @@ export function DashboardAnnouncementsCard({ announcements, isAdmin }: Dashboard
           </div>
         </div>
         {isAdmin && (
-          <Button asChild variant="ghost" size="sm" className="text-muted-foreground hover:text-foreground h-7 text-xs">
-            <Link href="/dashboard/announcements">前往管理</Link>
+          <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
+            <Link href="/dashboard/announcements">
+              前往管理
+              <ArrowRight data-icon="inline-end" />
+            </Link>
           </Button>
         )}
       </CardHeader>
