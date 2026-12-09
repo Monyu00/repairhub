@@ -537,32 +537,39 @@ STABLE
 SECURITY DEFINER
 SET search_path = ''
 AS $$
-  SELECT webhook.webhook_url
+  SELECT DISTINCT webhook.webhook_url
   FROM public.social_webhooks AS webhook
   JOIN public.profiles AS profile ON profile.id = webhook.account_id
   JOIN auth.users AS auth_user ON auth_user.id = profile.id
   WHERE webhook.target_fingerprint = lower(btrim(p_target_fingerprint))
     AND webhook.enabled IS TRUE
     AND profile.is_active IS TRUE
-    AND public.notification_preference_enabled(
-      auth_user.email,
-      profile.user_role::TEXT,
-      CASE
-        WHEN p_event_type = 'new_ticket'::TEXT
-          THEN CASE profile.user_role
-            WHEN 'technician'::public.user_role THEN 'subscribed_new_ticket'
-            ELSE 'all_ticket_status'
-          END
-        WHEN p_event_type = 'ticket_overdue'::TEXT THEN 'overdue'
-        WHEN p_event_type = 'ticket_sla_extended'::TEXT THEN 'sla_extended'
-        WHEN profile.user_role = 'technician'::public.user_role THEN 'assigned_ticket_status'
-        WHEN profile.user_role = 'admin'::public.user_role THEN 'all_ticket_status'
-        ELSE 'own_ticket_status'
-      END,
-      'discord'
-    )
-  ORDER BY webhook.account_id
-  LIMIT 1;
+    AND EXISTS (
+      SELECT 1
+      FROM public.social_webhooks AS eligible_webhook
+      JOIN public.profiles AS eligible_profile ON eligible_profile.id = eligible_webhook.account_id
+      JOIN auth.users AS eligible_auth_user ON eligible_auth_user.id = eligible_profile.id
+      WHERE eligible_webhook.target_fingerprint = lower(btrim(p_target_fingerprint))
+        AND eligible_webhook.enabled IS TRUE
+        AND eligible_profile.is_active IS TRUE
+        AND public.notification_preference_enabled(
+          eligible_auth_user.email,
+          eligible_profile.user_role::TEXT,
+          CASE
+            WHEN p_event_type = 'new_ticket'::TEXT
+              THEN CASE eligible_profile.user_role
+                WHEN 'technician'::public.user_role THEN 'subscribed_new_ticket'
+                ELSE 'all_ticket_status'
+              END
+            WHEN p_event_type = 'ticket_overdue'::TEXT THEN 'overdue'
+            WHEN p_event_type = 'ticket_sla_extended'::TEXT THEN 'sla_extended'
+            WHEN eligible_profile.user_role = 'technician'::public.user_role THEN 'assigned_ticket_status'
+            WHEN eligible_profile.user_role = 'admin'::public.user_role THEN 'all_ticket_status'
+            ELSE 'own_ticket_status'
+          END,
+          'discord'
+        )
+    );
 $$;
 
 REVOKE EXECUTE ON FUNCTION public.resolve_social_notification_target(TEXT, TEXT) FROM PUBLIC;

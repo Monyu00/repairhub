@@ -48,6 +48,11 @@ BEGIN
     )
   WHERE id = technician_id;
 
+  INSERT INTO public.social_webhooks (account_id, webhook_url, target_fingerprint, enabled)
+  VALUES
+    (admin_id, 'https://discord.com/api/webhooks/1/shared', 'shared-target-fingerprint', TRUE),
+    (technician_id, 'https://discord.com/api/webhooks/2/shared', 'shared-target-fingerprint', TRUE);
+
   -- Reporter and Technician are separate recipient roles even when the Technician is the Reporter.
   INSERT INTO public.tickets (
     id,
@@ -98,6 +103,10 @@ BEGIN
     'role-channel-technician@example.com', 'technician', 'subscribed_new_ticket', 'email'
   ) THEN
     RAISE EXCEPTION 'A missing Technician new-ticket item must fall back to the legacy new_ticket key.';
+  END IF;
+
+  IF public.resolve_social_notification_target('shared-target-fingerprint', 'assigned') IS NULL THEN
+    RAISE EXCEPTION 'A shared Discord target must resolve when any bound Account enables the item.';
   END IF;
 
   FOR eligible IN

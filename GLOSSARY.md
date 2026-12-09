@@ -135,7 +135,7 @@ A per-account, role-scoped setting for one notification item and channel (In-app
 _Avoid_: Subscription, opt-out, notification setting, 通知訂閱
 
 **Ticket Status Preference**:
-The Notification Preference item covering a Reporter's own Ticket status changes; for a Reporter it also includes the Submission Confirmation, and for an Admin it also covers all Ticket status changes and new Ticket notices.
+The Notification Preference item covering a Reporter's own Ticket status changes; it is stored under the Reporter recipient role even for an Admin or Technician. For a Reporter it also includes the Submission Confirmation, while an Admin separately controls all Ticket status changes and new Ticket notices.
 _Avoid_: status notification, lifecycle switch
 
 **Assigned Ticket Preference**:

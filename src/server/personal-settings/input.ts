@@ -157,12 +157,10 @@ export function resolveNotificationPreferences(
 
     return { inApp: enabled, email: enabled, discord: enabled };
   };
-  const roleKey = notificationPreferenceRoleKey(role);
-  const rolePreferences = raw[roleKey];
-
   return NOTIFICATION_PREFERENCE_KEYS.reduce((preferences, key) => {
     const storageKey = NOTIFICATION_PREFERENCE_STORAGE_KEYS[key];
-    const stored = (rolePreferences as Record<string, unknown> | undefined)?.[storageKey];
+    const group = notificationPreferenceStorageGroup(key, role);
+    const stored = (raw[group] as Record<string, unknown> | undefined)?.[storageKey];
 
     preferences[key] = {
       inApp: readStoredChannel(stored, "in_app", fallback(key).inApp),
@@ -180,30 +178,41 @@ export function mergeNotificationPreferences(
   items: Partial<Record<NotificationPreferenceKey, NotificationChannelPreferences>>,
 ): Record<string, Json | undefined> {
   const raw = (value && typeof value === "object" ? value : {}) as Record<string, Json | undefined>;
-  const roleKey = notificationPreferenceRoleKey(role);
-  const existingRole = (raw[roleKey] && typeof raw[roleKey] === "object" ? raw[roleKey] : {}) as Record<
-    string,
-    Json | undefined
-  >;
-  const nextRole = { ...existingRole };
+  const next = { ...raw };
 
   for (const key of visibleNotificationPreferenceKeys(role)) {
     const item = items[key];
     if (!item) continue;
-    nextRole[NOTIFICATION_PREFERENCE_STORAGE_KEYS[key]] = {
-      in_app: item.inApp,
-      email: item.email,
-      discord: item.discord,
+    const group = notificationPreferenceStorageGroup(key, role);
+    const existingGroup = (raw[group] && typeof raw[group] === "object" ? raw[group] : {}) as Record<
+      string,
+      Json | undefined
+    >;
+    next[group] = {
+      ...existingGroup,
+      [NOTIFICATION_PREFERENCE_STORAGE_KEYS[key]]: {
+        in_app: item.inApp,
+        email: item.email,
+        discord: item.discord,
+      },
     };
   }
 
-  return { ...raw, [roleKey]: nextRole };
+  return next;
 }
 
 function notificationPreferenceRoleKey(role: NotificationPreferenceRole): "reporter" | "technician" | "admin" {
   if (role === "technician") return "technician";
   if (role === "admin") return "admin";
   return "reporter";
+}
+
+/** Own reported Tickets follow the Reporter recipient role even for Admin/Technician Accounts. */
+function notificationPreferenceStorageGroup(
+  key: NotificationPreferenceKey,
+  role: NotificationPreferenceRole,
+): "reporter" | "technician" | "admin" {
+  return key === "ownTicketStatus" ? "reporter" : notificationPreferenceRoleKey(role);
 }
 
 function readStoredChannel(item: unknown, channel: string, fallback: boolean): boolean {

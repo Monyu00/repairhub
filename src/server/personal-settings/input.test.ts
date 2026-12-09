@@ -108,6 +108,23 @@ test("resolveNotificationPreferences 用角色巢狀資料並保留舊 flat fall
       subscribedNewTicket: { inApp: true, email: true, discord: true },
     },
   );
+  assert.deepEqual(
+    resolveNotificationPreferences("technician", {
+      reporter: { own_ticket_status: { in_app: false, email: true, discord: false } },
+      technician: {
+        assigned_ticket_status: { in_app: true, email: false, discord: true },
+        subscribed_new_ticket: { in_app: true, email: true, discord: false },
+      },
+    }),
+    {
+      assignedTicketStatus: { inApp: true, email: false, discord: true },
+      allTicketStatus: { inApp: true, email: true, discord: true },
+      overdue: { inApp: true, email: true, discord: true },
+      ownTicketStatus: { inApp: false, email: true, discord: false },
+      slaExtended: { inApp: true, email: true, discord: true },
+      subscribedNewTicket: { inApp: true, email: true, discord: false },
+    },
+  );
   assert.deepEqual(resolveNotificationPreferences("admin", { ticket_status: false, new_ticket: true }), {
     assignedTicketStatus: disabled,
     allTicketStatus: disabled,
@@ -129,7 +146,7 @@ test("mergeNotificationPreferences 只更新目前角色並保留其他角色", 
 
   assert.deepEqual(merged, {
     admin: { overdue: { in_app: false, email: false, discord: false } },
-    technician: { own_ticket_status: { in_app: false, email: true, discord: true } },
+    reporter: { own_ticket_status: { in_app: false, email: true, discord: true } },
     ticket_status: false,
   });
 });
