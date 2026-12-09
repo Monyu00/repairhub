@@ -163,6 +163,7 @@ export type Database = {
           last_error: string | null;
           next_attempt_at: string | null;
           recipient_email: string;
+          recipient_role: string;
           resend_message_id: string | null;
           sent_at: string | null;
           status: string;
@@ -178,6 +179,7 @@ export type Database = {
           last_error?: string | null;
           next_attempt_at?: string | null;
           recipient_email: string;
+          recipient_role?: string;
           resend_message_id?: string | null;
           sent_at?: string | null;
           status?: string;
@@ -193,6 +195,7 @@ export type Database = {
           last_error?: string | null;
           next_attempt_at?: string | null;
           recipient_email?: string;
+          recipient_role?: string;
           resend_message_id?: string | null;
           sent_at?: string | null;
           status?: string;
@@ -587,6 +590,7 @@ export type Database = {
           event_type: string;
           id: string;
           recipient_email: string;
+          recipient_role: string;
           status: string;
           ticket_id: string;
         }[];
