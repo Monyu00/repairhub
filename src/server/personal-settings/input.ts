@@ -160,12 +160,16 @@ export function resolveNotificationPreferences(
   return NOTIFICATION_PREFERENCE_KEYS.reduce((preferences, key) => {
     const storageKey = NOTIFICATION_PREFERENCE_STORAGE_KEYS[key];
     const group = notificationPreferenceStorageGroup(key, role);
-    const stored = (raw[group] as Record<string, unknown> | undefined)?.[storageKey];
+    const rolePreferences = raw[group];
+    const stored = (rolePreferences as Record<string, unknown> | undefined)?.[storageKey];
+    // Once a role has nested preferences, that role is authoritative; missing
+    // keys must not silently resurrect legacy enabled defaults.
+    const nestedAuthoritative = Boolean(rolePreferences && typeof rolePreferences === "object");
 
     preferences[key] = {
-      inApp: readStoredChannel(stored, "in_app", fallback(key).inApp),
-      email: readStoredChannel(stored, "email", fallback(key).email),
-      discord: readStoredChannel(stored, "discord", fallback(key).discord),
+      inApp: readStoredChannel(stored, "in_app", nestedAuthoritative ? false : fallback(key).inApp),
+      email: readStoredChannel(stored, "email", nestedAuthoritative ? false : fallback(key).email),
+      discord: readStoredChannel(stored, "discord", nestedAuthoritative ? false : fallback(key).discord),
     };
 
     return preferences;

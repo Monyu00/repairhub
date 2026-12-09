@@ -99,10 +99,10 @@ BEGIN
     RAISE EXCEPTION 'An explicit false Technician Email preference must be disabled.';
   END IF;
 
-  IF NOT public.notification_preference_enabled(
+  IF public.notification_preference_enabled(
     'role-channel-technician@example.com', 'technician', 'subscribed_new_ticket', 'email'
   ) THEN
-    RAISE EXCEPTION 'A missing Technician new-ticket item must fall back to the legacy new_ticket key.';
+    RAISE EXCEPTION 'A missing item within an existing Technician nested group must stay disabled.';
   END IF;
 
   IF public.resolve_social_notification_target('shared-target-fingerprint', 'assigned') IS NULL THEN

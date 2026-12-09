@@ -100,12 +100,12 @@ test("resolveNotificationPreferences 用角色巢狀資料並保留舊 flat fall
       reporter: { own_ticket_status: { in_app: false, email: true, discord: false } },
     }),
     {
-      assignedTicketStatus: { inApp: true, email: true, discord: true },
-      allTicketStatus: { inApp: true, email: true, discord: true },
-      overdue: { inApp: true, email: true, discord: true },
+      assignedTicketStatus: { inApp: false, email: false, discord: false },
+      allTicketStatus: { inApp: false, email: false, discord: false },
+      overdue: { inApp: false, email: false, discord: false },
       ownTicketStatus: { inApp: false, email: true, discord: false },
-      slaExtended: { inApp: true, email: true, discord: true },
-      subscribedNewTicket: { inApp: true, email: true, discord: true },
+      slaExtended: { inApp: false, email: false, discord: false },
+      subscribedNewTicket: { inApp: false, email: false, discord: false },
     },
   );
   assert.deepEqual(
@@ -118,10 +118,10 @@ test("resolveNotificationPreferences 用角色巢狀資料並保留舊 flat fall
     }),
     {
       assignedTicketStatus: { inApp: true, email: false, discord: true },
-      allTicketStatus: { inApp: true, email: true, discord: true },
-      overdue: { inApp: true, email: true, discord: true },
+      allTicketStatus: { inApp: false, email: false, discord: false },
+      overdue: { inApp: false, email: false, discord: false },
       ownTicketStatus: { inApp: false, email: true, discord: false },
-      slaExtended: { inApp: true, email: true, discord: true },
+      slaExtended: { inApp: false, email: false, discord: false },
       subscribedNewTicket: { inApp: true, email: true, discord: false },
     },
   );
@@ -149,6 +149,24 @@ test("mergeNotificationPreferences 只更新目前角色並保留其他角色", 
     reporter: { own_ticket_status: { in_app: false, email: true, discord: true } },
     ticket_status: false,
   });
+});
+
+test("resolveNotificationPreferences 已存在角色資料時缺 key 視為關閉", () => {
+  assert.deepEqual(
+    resolveNotificationPreferences("admin", {
+      ticket_status: true,
+      new_ticket: true,
+      admin: { overdue: { in_app: false, email: false, discord: false } },
+    }),
+    {
+      assignedTicketStatus: { inApp: false, email: false, discord: false },
+      allTicketStatus: { inApp: false, email: false, discord: false },
+      overdue: { inApp: false, email: false, discord: false },
+      ownTicketStatus: { inApp: true, email: true, discord: true },
+      slaExtended: { inApp: false, email: false, discord: false },
+      subscribedNewTicket: { inApp: false, email: false, discord: false },
+    },
+  );
 });
 
 test("changePassword 新密碼少於 8 字元或未填目前密碼會被擋下", () => {
