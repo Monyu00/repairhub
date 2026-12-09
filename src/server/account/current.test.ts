@@ -1,3 +1,4 @@
+import { resolveNotificationPreferences } from "../personal-settings/input";
 import { readCurrentAccount } from "./current";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -26,7 +27,7 @@ test("uses profile values and resolves notification preferences", async () => {
     avatarUrl: null,
     isActive: true,
     mustChangePassword: false,
-    notificationPreferences: { ticketStatus: true, newTicket: false },
+    notificationPreferences: resolveNotificationPreferences("technician", { new_ticket: false }),
   });
 });
 
@@ -54,7 +55,7 @@ test("does not fall back to metadata role when profile role is null", async () =
     avatarUrl: null,
     isActive: true,
     mustChangePassword: false,
-    notificationPreferences: { ticketStatus: true, newTicket: true },
+    notificationPreferences: resolveNotificationPreferences(null, null),
   });
 });
 

@@ -61,7 +61,10 @@ export async function readAccountList(adapter: AccountListAdapter): Promise<List
         ...projection,
         createdAt: source.user.created_at,
         lastSignInAt: source.user.last_sign_in_at ?? null,
-        notificationPreferences: resolveNotificationPreferences(source.profile?.notification_preferences),
+        notificationPreferences: resolveNotificationPreferences(
+          projection.role,
+          source.profile?.notification_preferences,
+        ),
       };
     })
     .filter((account): account is ListAccount => account !== null)

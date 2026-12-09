@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
 
+import { resolveNotificationPreferences } from "../personal-settings/input";
 import { type AccountListAdapter, createSupabaseAccountListAdapter, readAccountList } from "./list";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -59,7 +60,7 @@ test("projects accounts, resolves notification preferences, and sorts by project
       mustChangePassword: true,
       createdAt: "2026-01-01T00:00:00.000Z",
       lastSignInAt: null,
-      notificationPreferences: { ticketStatus: true, newTicket: true },
+      notificationPreferences: resolveNotificationPreferences("technician", null),
     },
     {
       id: "inactive-admin",
@@ -73,7 +74,7 @@ test("projects accounts, resolves notification preferences, and sorts by project
       mustChangePassword: false,
       createdAt: "2026-01-02T00:00:00.000Z",
       lastSignInAt: "2026-01-03T00:00:00.000Z",
-      notificationPreferences: { ticketStatus: true, newTicket: false },
+      notificationPreferences: resolveNotificationPreferences(null, { new_ticket: false }),
     },
   ]);
 });

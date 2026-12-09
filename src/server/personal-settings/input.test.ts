@@ -3,6 +3,7 @@ import {
   canDeleteOwnAccount,
   changePasswordFormSchema,
   changePasswordSchema,
+  mergeNotificationPreferences,
   notificationPreferencesSchema,
   profileInputSchema,
   resolveNotificationPreferences,
@@ -69,26 +70,140 @@ test("department 上限 100，空白視為空字串", () => {
   assert.match(String(tooLong.error?.issues[0]?.message), /100/);
 });
 
-test("notificationPreferences 需要 boolean", () => {
-  assert.equal(notificationPreferencesSchema.safeParse({ ticketStatus: false, newTicket: true }).success, true);
-  assert.equal(notificationPreferencesSchema.safeParse({ ticketStatus: "false", newTicket: true }).success, false);
+test("notificationPreferences 需要 channel boolean", () => {
+  assert.equal(
+    notificationPreferencesSchema.safeParse({
+      items: { ownTicketStatus: { inApp: true, email: false, discord: true } },
+    }).success,
+    true,
+  );
+  assert.equal(
+    notificationPreferencesSchema.safeParse({
+      items: { ownTicketStatus: { inApp: "false", email: false, discord: true } },
+    }).success,
+    false,
+  );
 });
 
-test("resolveNotificationPreferences 缺 key 視為啟用", () => {
-  assert.deepEqual(resolveNotificationPreferences({}), { ticketStatus: true, newTicket: true });
-  assert.deepEqual(resolveNotificationPreferences(null), { ticketStatus: true, newTicket: true });
-  assert.deepEqual(resolveNotificationPreferences(undefined), { ticketStatus: true, newTicket: true });
-  assert.deepEqual(resolveNotificationPreferences({ ticket_status: false }), {
-    ticketStatus: false,
-    newTicket: true,
+test("resolveNotificationPreferences 用角色巢狀資料並保留舊 flat fallback", () => {
+  const disabled = { inApp: false, email: false, discord: false };
+  assert.deepEqual(resolveNotificationPreferences(null, null), {
+    assignedTicketStatus: { inApp: true, email: true, discord: true },
+    allTicketStatus: { inApp: true, email: true, discord: true },
+    overdue: { inApp: true, email: true, discord: true },
+    ownTicketStatus: { inApp: true, email: true, discord: true },
+    slaExtended: { inApp: true, email: true, discord: true },
+    subscribedNewTicket: { inApp: true, email: true, discord: true },
   });
-  assert.deepEqual(resolveNotificationPreferences({ ticket_status: false, new_ticket: false }), {
-    ticketStatus: false,
-    newTicket: false,
+  assert.deepEqual(
+    resolveNotificationPreferences("reporter", {
+      reporter: { own_ticket_status: { in_app: false, email: true, discord: false } },
+    }),
+    {
+      assignedTicketStatus: { inApp: false, email: false, discord: false },
+      allTicketStatus: { inApp: false, email: false, discord: false },
+      overdue: { inApp: false, email: false, discord: false },
+      ownTicketStatus: { inApp: false, email: true, discord: false },
+      slaExtended: { inApp: false, email: false, discord: false },
+      subscribedNewTicket: { inApp: false, email: false, discord: false },
+    },
+  );
+  assert.deepEqual(
+    resolveNotificationPreferences("technician", {
+      reporter: { own_ticket_status: { in_app: false, email: true, discord: false } },
+      technician: {
+        assigned_ticket_status: { in_app: true, email: false, discord: true },
+        subscribed_new_ticket: { in_app: true, email: true, discord: false },
+      },
+    }),
+    {
+      assignedTicketStatus: { inApp: true, email: false, discord: true },
+      allTicketStatus: { inApp: false, email: false, discord: false },
+      overdue: { inApp: false, email: false, discord: false },
+      ownTicketStatus: { inApp: false, email: true, discord: false },
+      slaExtended: { inApp: false, email: false, discord: false },
+      subscribedNewTicket: { inApp: true, email: true, discord: false },
+    },
+  );
+  assert.deepEqual(resolveNotificationPreferences("admin", { ticket_status: false, new_ticket: true }), {
+    assignedTicketStatus: disabled,
+    allTicketStatus: disabled,
+    overdue: disabled,
+    ownTicketStatus: disabled,
+    slaExtended: disabled,
+    subscribedNewTicket: { inApp: true, email: true, discord: true },
   });
-  assert.deepEqual(resolveNotificationPreferences({ ticket_status: true, new_ticket: true }), {
-    ticketStatus: true,
-    newTicket: true,
+});
+
+test("mergeNotificationPreferences 只更新目前角色並保留其他角色", () => {
+  const existing = {
+    admin: { overdue: { in_app: false, email: false, discord: false } },
+    ticket_status: false,
+  };
+  const merged = mergeNotificationPreferences(existing, "technician", {
+    ownTicketStatus: { inApp: false, email: true, discord: true },
+  });
+
+  assert.deepEqual(merged, {
+    admin: { overdue: { in_app: false, email: false, discord: false } },
+    reporter: { own_ticket_status: { in_app: false, email: true, discord: true } },
+    ticket_status: false,
+  });
+});
+
+test("resolveNotificationPreferences 已存在角色資料時缺 key 視為關閉", () => {
+  assert.deepEqual(
+    resolveNotificationPreferences("admin", {
+      ticket_status: true,
+      new_ticket: true,
+      admin: { overdue: { in_app: false, email: false, discord: false } },
+    }),
+    {
+      assignedTicketStatus: { inApp: false, email: false, discord: false },
+      allTicketStatus: { inApp: false, email: false, discord: false },
+      overdue: { inApp: false, email: false, discord: false },
+      ownTicketStatus: { inApp: true, email: true, discord: true },
+      slaExtended: { inApp: false, email: false, discord: false },
+      subscribedNewTicket: { inApp: false, email: false, discord: false },
+    },
+  );
+});
+
+test("Admin 的所有報修狀態與逾期通知可獨立關閉", () => {
+  const enabled = { inApp: true, email: true, discord: true };
+  const disabled = { inApp: false, email: false, discord: false };
+  const existing = {
+    ticket_status: true,
+    new_ticket: true,
+    reporter: { own_ticket_status: { in_app: true, email: true, discord: true } },
+    admin: { sla_extended: { in_app: true, email: true, discord: true } },
+  };
+
+  const reopened = resolveNotificationPreferences("admin", existing);
+  assert.deepEqual(reopened.allTicketStatus, disabled);
+  assert.deepEqual(reopened.overdue, disabled);
+  assert.deepEqual(reopened.slaExtended, enabled);
+  assert.deepEqual(reopened.ownTicketStatus, enabled);
+
+  const saved = mergeNotificationPreferences(existing, "admin", {
+    ownTicketStatus: enabled,
+    allTicketStatus: disabled,
+    overdue: disabled,
+    slaExtended: enabled,
+  });
+
+  assert.deepEqual(saved.admin, {
+    all_ticket_status: { in_app: false, email: false, discord: false },
+    overdue: { in_app: false, email: false, discord: false },
+    sla_extended: { in_app: true, email: true, discord: true },
+  });
+  assert.deepEqual(resolveNotificationPreferences("admin", saved), {
+    assignedTicketStatus: { inApp: false, email: false, discord: false },
+    allTicketStatus: disabled,
+    overdue: disabled,
+    ownTicketStatus: enabled,
+    slaExtended: enabled,
+    subscribedNewTicket: { inApp: false, email: false, discord: false },
   });
 });
 
@@ -122,9 +237,18 @@ test("changePasswordFormSchema 兩欄不一致會被擋下", () => {
 });
 
 test("visibleNotificationPreferenceKeys 依角色決定要顯示的項目", () => {
-  assert.deepEqual(visibleNotificationPreferenceKeys("technician"), ["ticketStatus", "newTicket"]);
-  assert.deepEqual(visibleNotificationPreferenceKeys("admin"), ["ticketStatus"]);
-  assert.deepEqual(visibleNotificationPreferenceKeys(null), ["ticketStatus"]);
+  assert.deepEqual(visibleNotificationPreferenceKeys("technician"), [
+    "ownTicketStatus",
+    "assignedTicketStatus",
+    "subscribedNewTicket",
+  ]);
+  assert.deepEqual(visibleNotificationPreferenceKeys("admin"), [
+    "ownTicketStatus",
+    "allTicketStatus",
+    "overdue",
+    "slaExtended",
+  ]);
+  assert.deepEqual(visibleNotificationPreferenceKeys(null), ["ownTicketStatus"]);
 });
 
 test("canDeleteOwnAccount 只擋下最後一位系統管理者", () => {

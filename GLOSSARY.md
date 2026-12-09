@@ -131,8 +131,28 @@ The Delivery sent to Admins when the assigned **Technician** changes a Ticket's 
 _Avoid_: Delay notice, extension alert
 
 **Notification Preference**:
-A per-account switch controlling whether one event type is eligible for Delivery and In-app Notification. Stored as a flat object on the account's profile; a missing event key defaults to enabled.
+A per-account, role-scoped setting for one notification item and channel (In-app Notification, Email, or Social Notification). It controls eligibility without changing the event's recipient rules; the Discord item remains gated by the Social Notification Switch. Data is grouped by recipient role, and legacy flat keys are used only as a fallback.
 _Avoid_: Subscription, opt-out, notification setting, 通知訂閱
+
+**Ticket Status Preference**:
+The Notification Preference item covering a Reporter's own Ticket status changes; it is stored under the Reporter recipient role even for an Admin or Technician. For a Reporter it also includes the Submission Confirmation, while an Admin separately controls all Ticket status changes and new Ticket notices.
+_Avoid_: status notification, lifecycle switch
+
+**Assigned Ticket Preference**:
+The Technician's Notification Preference item for assignment and later status changes to Tickets assigned to them.
+_Avoid_: my ticket switch, assignment preference
+
+**Subscribed New Ticket Preference**:
+The Technician's Notification Preference item for new Tickets in their subscribed Categories.
+_Avoid_: new ticket switch, category notification
+
+**Overdue Preference**:
+The Admin's Notification Preference item for Overdue Notices.
+_Avoid_: overdue setting, SLA overdue switch
+
+**SLA Extension Preference**:
+The Admin's Notification Preference item for SLA Extension Notices.
+_Avoid_: extension setting, delayed ticket switch
 
 **Social Notification** (社交通知):
 A Ticket event sent to a configured Discord Webhook as a private or group-scoped message; never a public social media post.
