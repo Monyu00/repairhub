@@ -54,22 +54,21 @@ function buildMessage(
   );
 }
 
-test("posts concise zh-TW plain text with mentions disabled and no Reporter contact", () => {
+test("posts a status-colored Discord embed with mentions disabled and no Reporter contact", () => {
   const message = buildMessage();
 
   assert.equal(message.webhookUrl, "https://discord.com/api/webhooks/123/fake-token");
   assert.deepEqual(message.allowedMentions, { parse: [] });
-  assert.equal(
-    message.content,
-    [
-      "報修單編號：#12345678",
-      "狀態：待處理",
-      "類別：空調",
-      "地點：行政大樓 3F 301",
-      "更新時間：2026/11/23 16:30",
-      `追蹤連結：${TRACKING_URL}`,
-    ].join("\n"),
-  );
+  assert.deepEqual(message.embeds, [{
+    title: "待處理 · #12345678",
+    url: TRACKING_URL,
+    color: 0xf59e0b,
+    fields: [
+      { name: "類別", value: "空調", inline: true },
+      { name: "地點", value: "行政大樓 3F 301", inline: true },
+      { name: "更新時間", value: "2026/11/23 16:30" },
+    ],
+  }]);
 });
 
 test("renders every Ticket lifecycle label", () => {
@@ -78,14 +77,14 @@ test("renders every Ticket lifecycle label", () => {
     ["report_submitted", "待處理"],
     ["assigned", "已指派"],
     ["pending", "退回待處理"],
-    ["in_progress", "處理中"],
-    ["completed", "已完成"],
+    ["in_progress", "維修中"],
+    ["completed", "已完工"],
     ["closed", "已結案"],
     ["cancelled", "已取消"],
   ] as const;
 
   for (const [eventType, label] of cases) {
-    assert.equal(buildMessage(eventType).content.split("\n")[1], `狀態：${label}`);
+    assert.equal(buildMessage(eventType).embeds[0].title, `${label} · #12345678`);
   }
 });
 
@@ -95,8 +94,14 @@ test("renders overdue Social content with current status and overdue days", () =
     updatedAt: OVERDUE_EVENT_AT,
   });
 
-  assert.equal(message.content.split("\n")[1], "狀態：待處理");
-  assert.match(message.content, /逾期天數：2 天/);
+  assert.equal(message.embeds[0].title, "逾期報修 · #12345678");
+  assert.deepEqual(message.embeds[0].fields, [
+    { name: "類別", value: "空調", inline: true },
+    { name: "地點", value: "行政大樓 3F 301", inline: true },
+    { name: "目前狀態", value: "待處理", inline: true },
+    { name: "逾期天數", value: "2 天", inline: true },
+    { name: "更新時間", value: message.embeds[0].fields.at(-1)?.value },
+  ]);
 });
 
 test("renders technician SLA extension details for Admin", () => {
@@ -104,9 +109,12 @@ test("renders technician SLA extension details for Admin", () => {
     slaExtension: SLA_EXTENSION,
   });
 
-  assert.match(message.content, /新期限：2026\/12\/20 23:59/);
-  assert.match(message.content, /原因：等待零件/);
-  assert.match(message.content, /處理者：技師 A/);
+  const fieldNames = message.embeds[0].fields.map((field) => field.name);
+  assert.equal(message.embeds[0].title, "維修期限延長 · #12345678");
+  assert.deepEqual(fieldNames, ["類別", "地點", "目前狀態", "新期限", "原因", "處理者", "更新時間"]);
+  assert.equal(message.embeds[0].fields.find((field) => field.name === "新期限")?.value, "2026/12/20 23:59");
+  assert.equal(message.embeds[0].fields.find((field) => field.name === "原因")?.value, "等待零件");
+  assert.equal(message.embeds[0].fields.find((field) => field.name === "處理者")?.value, "技師 A");
 });
 
 test("maps a missing active target to a permanent channel failure", () => {

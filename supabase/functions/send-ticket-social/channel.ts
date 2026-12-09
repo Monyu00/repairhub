@@ -8,17 +8,17 @@ import {
 } from "../_shared/delivery/execution.ts";
 import { getOverdueDays } from "../_shared/delivery/overdue-days.ts";
 
-const STATUS_LABELS: Record<TicketNotificationEvent, string> = {
-  new_ticket: "待處理",
-  report_submitted: "待處理",
-  assigned: "已指派",
-  pending: "退回待處理",
-  in_progress: "處理中",
-  completed: "已完成",
-  closed: "已結案",
-  cancelled: "已取消",
-  ticket_overdue: "逾期報修",
-  ticket_sla_extended: "維修期限延長",
+const STATUS_PRESENTATIONS: Record<TicketNotificationEvent, { label: string; color: number }> = {
+  new_ticket: { label: "待處理", color: 0xf59e0b },
+  report_submitted: { label: "待處理", color: 0xf59e0b },
+  assigned: { label: "已指派", color: 0x3b82f6 },
+  pending: { label: "退回待處理", color: 0xf97316 },
+  in_progress: { label: "維修中", color: 0x14b8a6 },
+  completed: { label: "已完工", color: 0x22c55e },
+  closed: { label: "已結案", color: 0x6b7280 },
+  cancelled: { label: "已取消", color: 0xef4444 },
+  ticket_overdue: { label: "逾期報修", color: 0xdc2626 },
+  ticket_sla_extended: { label: "維修期限延長", color: 0x8b5cf6 },
 };
 
 export interface ClaimedSocialDelivery extends ClaimedDelivery {
@@ -37,7 +37,12 @@ export interface TicketSocialDisplayData {
 
 export interface DiscordMessage {
   webhookUrl: string;
-  content: string;
+  embeds: {
+    title: string;
+    url: string;
+    color: number;
+    fields: { name: string; value: string; inline?: boolean }[];
+  }[];
   allowedMentions: { parse: [] };
 }
 
@@ -58,53 +63,49 @@ export class MissingSocialTargetError extends Error {
   }
 }
 
-function renderDiscordMessage(
+function formatTaipeiDateTime(value: string): string {
+  return new Intl.DateTimeFormat("zh-TW", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "Asia/Taipei",
+  }).format(new Date(value));
+}
+
+function renderDiscordEmbed(
   eventType: TicketNotificationEvent,
   ticket: TicketSocialDisplayData,
   trackingUrl: string,
-): string {
+): DiscordMessage["embeds"][number] {
   const overdueDays = eventType === "ticket_overdue"
     ? getOverdueDays(ticket.updatedAt, new Date(), !!ticket.slaExtension)
     : null;
+  const presentation = STATUS_PRESENTATIONS[eventType];
 
-  return [
-    `報修單編號：#${ticket.ticketId.slice(0, 8)}`,
-    `狀態：${
-      eventType === "ticket_overdue" ? ticket.statusLabel ?? STATUS_LABELS[eventType] : STATUS_LABELS[eventType]
-    }`,
-    `類別：${ticket.categoryName}`,
-    `地點：${ticket.location}`,
-    ...(overdueDays ? [`逾期天數：${overdueDays} 天`] : []),
-    ...(ticket.slaExtension
-      ? [
-        `新期限：${
-          new Intl.DateTimeFormat("zh-TW", {
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit",
-            hour: "2-digit",
-            minute: "2-digit",
-            hourCycle: "h23",
-            timeZone: "Asia/Taipei",
-          }).format(new Date(ticket.slaExtension.deadline))
-        }`,
-        `原因：${ticket.slaExtension.reason}`,
-        `處理者：${ticket.slaExtension.handler}`,
-      ]
-      : []),
-    `更新時間：${
-      new Intl.DateTimeFormat("zh-TW", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-        hourCycle: "h23",
-        timeZone: "Asia/Taipei",
-      }).format(new Date(ticket.updatedAt))
-    }`,
-    `追蹤連結：${trackingUrl}`,
-  ].join("\n");
+  return {
+    title: `${presentation.label} · #${ticket.ticketId.slice(0, 8)}`,
+    url: trackingUrl,
+    color: presentation.color,
+    fields: [
+      { name: "類別", value: ticket.categoryName, inline: true },
+      { name: "地點", value: ticket.location, inline: true },
+      ...(eventType === "ticket_overdue" || eventType === "ticket_sla_extended"
+        ? [{ name: "目前狀態", value: ticket.statusLabel ?? "未知狀態", inline: true }]
+        : []),
+      ...(overdueDays ? [{ name: "逾期天數", value: `${overdueDays} 天`, inline: true }] : []),
+      ...(ticket.slaExtension
+        ? [
+          { name: "新期限", value: formatTaipeiDateTime(ticket.slaExtension.deadline), inline: true },
+          { name: "原因", value: ticket.slaExtension.reason, inline: true },
+          { name: "處理者", value: ticket.slaExtension.handler, inline: true },
+        ]
+        : []),
+      { name: "更新時間", value: formatTaipeiDateTime(ticket.updatedAt) },
+    ],
+  };
 }
 
 export const socialChannel: DeliveryChannel<ClaimedSocialDelivery, TicketSocialDisplayData, DiscordMessage> = {
@@ -117,7 +118,7 @@ export const socialChannel: DeliveryChannel<ClaimedSocialDelivery, TicketSocialD
       : null,
   buildMessage: (_delivery, ticketData, trackingUrl, eventType) => ({
     webhookUrl: ticketData.webhookUrl,
-    content: renderDiscordMessage(eventType, ticketData, trackingUrl),
+    embeds: [renderDiscordEmbed(eventType, ticketData, trackingUrl)],
     allowedMentions: { parse: [] },
   }),
 };
