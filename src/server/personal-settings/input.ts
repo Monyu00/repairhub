@@ -1,12 +1,61 @@
 import { z } from "zod";
 
 import { MAX_AVATAR_DATA_URL_CHARS } from "@/lib/storage/constants";
+import type { Json } from "@/lib/supabase/database.types";
 import type { UserRole } from "@/lib/users/projection";
 
 export interface NotificationPreferences {
-  ticketStatus: boolean;
-  newTicket: boolean;
+  ownTicketStatus: NotificationChannelPreferences;
+  assignedTicketStatus: NotificationChannelPreferences;
+  subscribedNewTicket: NotificationChannelPreferences;
+  allTicketStatus: NotificationChannelPreferences;
+  overdue: NotificationChannelPreferences;
+  slaExtended: NotificationChannelPreferences;
 }
+
+export interface NotificationChannelPreferences {
+  inApp: boolean;
+  email: boolean;
+  discord: boolean;
+}
+
+export interface NotificationPreferenceUpdate {
+  items: Partial<Record<NotificationPreferenceKey, NotificationChannelPreferences>>;
+}
+
+export type NotificationPreferenceKey =
+  | "ownTicketStatus"
+  | "assignedTicketStatus"
+  | "subscribedNewTicket"
+  | "allTicketStatus"
+  | "overdue"
+  | "slaExtended";
+
+export type NotificationPreferenceRole = UserRole | "reporter" | null;
+
+const NOTIFICATION_PREFERENCE_KEYS = [
+  "ownTicketStatus",
+  "assignedTicketStatus",
+  "subscribedNewTicket",
+  "allTicketStatus",
+  "overdue",
+  "slaExtended",
+] as const satisfies readonly NotificationPreferenceKey[];
+
+const NOTIFICATION_PREFERENCE_STORAGE_KEYS = {
+  ownTicketStatus: "own_ticket_status",
+  assignedTicketStatus: "assigned_ticket_status",
+  subscribedNewTicket: "subscribed_new_ticket",
+  allTicketStatus: "all_ticket_status",
+  overdue: "overdue",
+  slaExtended: "sla_extended",
+} as const satisfies Record<NotificationPreferenceKey, string>;
+
+const notificationPreferenceChannelsSchema = z.object({
+  inApp: z.boolean(),
+  email: z.boolean(),
+  discord: z.boolean(),
+});
 
 /** 聯絡電話 / 分機：數字與 + # * - ( ) 空白，允許空值，長度上限 30（見 #152 驗證細節）。 */
 const PHONE_PATTERN = /^[0-9+#*\-()\s]{0,30}$/;
@@ -25,8 +74,14 @@ export const profileInputSchema = z.object({
 });
 
 export const notificationPreferencesSchema = z.object({
-  ticketStatus: z.boolean(),
-  newTicket: z.boolean(),
+  items: z.object({
+    ownTicketStatus: notificationPreferenceChannelsSchema.optional(),
+    assignedTicketStatus: notificationPreferenceChannelsSchema.optional(),
+    subscribedNewTicket: notificationPreferenceChannelsSchema.optional(),
+    allTicketStatus: notificationPreferenceChannelsSchema.optional(),
+    overdue: notificationPreferenceChannelsSchema.optional(),
+    slaExtended: notificationPreferenceChannelsSchema.optional(),
+  }),
 });
 
 export const discordWebhookInputSchema = z.object({
@@ -54,8 +109,14 @@ export const avatarInputSchema = z
   );
 
 /** 通知偏好依角色顯示：只有維修技師能訂閱類別並接收新報修通知（見 enqueue_ticket_ready_notification）。 */
-export function visibleNotificationPreferenceKeys(role: UserRole | null): Array<keyof NotificationPreferences> {
-  return role === "technician" ? ["ticketStatus", "newTicket"] : ["ticketStatus"];
+export function visibleNotificationPreferenceKeys(role: NotificationPreferenceRole): NotificationPreferenceKey[] {
+  if (role === "technician") {
+    return ["ownTicketStatus", "assignedTicketStatus", "subscribedNewTicket"];
+  }
+  if (role === "admin") {
+    return ["ownTicketStatus", "allTicketStatus", "overdue", "slaExtended"];
+  }
+  return ["ownTicketStatus"];
 }
 
 /** 最後一位系統管理者不能自刪帳號，否則沒有人能再建立或管理帳號。 */
@@ -78,11 +139,75 @@ export const changePasswordFormSchema = changePasswordSchema
     path: ["confirmPassword"],
   });
 
-/** ADR-0009：缺 key 視為啟用，只有明確的 false 才停用。 */
-export function resolveNotificationPreferences(value: unknown): NotificationPreferences {
+/** 舊 flat key 是遷移前的 fallback；新 nested key 才能分 role、項目與通道。 */
+export function resolveNotificationPreferences(
+  role: NotificationPreferenceRole,
+  value: unknown,
+): NotificationPreferences {
   const raw = (value ?? {}) as Record<string, unknown>;
-  return {
-    ticketStatus: raw.ticket_status !== false,
-    newTicket: raw.new_ticket !== false,
+  const legacyStatus = raw.ticket_status !== false;
+  const legacyNewTicket = raw.new_ticket !== false;
+  const fallback = (key: NotificationPreferenceKey): NotificationChannelPreferences => {
+    let enabled = legacyStatus;
+    if (key === "subscribedNewTicket") {
+      enabled = legacyNewTicket;
+    } else if (key === "allTicketStatus") {
+      enabled = legacyStatus && legacyNewTicket;
+    }
+
+    return { inApp: enabled, email: enabled, discord: enabled };
   };
+  const roleKey = notificationPreferenceRoleKey(role);
+  const rolePreferences = raw[roleKey];
+
+  return NOTIFICATION_PREFERENCE_KEYS.reduce((preferences, key) => {
+    const storageKey = NOTIFICATION_PREFERENCE_STORAGE_KEYS[key];
+    const stored = (rolePreferences as Record<string, unknown> | undefined)?.[storageKey];
+
+    preferences[key] = {
+      inApp: readStoredChannel(stored, "in_app", fallback(key).inApp),
+      email: readStoredChannel(stored, "email", fallback(key).email),
+      discord: readStoredChannel(stored, "discord", fallback(key).discord),
+    };
+
+    return preferences;
+  }, {} as NotificationPreferences);
+}
+
+export function mergeNotificationPreferences(
+  value: unknown,
+  role: NotificationPreferenceRole,
+  items: Partial<Record<NotificationPreferenceKey, NotificationChannelPreferences>>,
+): Record<string, Json | undefined> {
+  const raw = (value && typeof value === "object" ? value : {}) as Record<string, Json | undefined>;
+  const roleKey = notificationPreferenceRoleKey(role);
+  const existingRole = (raw[roleKey] && typeof raw[roleKey] === "object" ? raw[roleKey] : {}) as Record<
+    string,
+    Json | undefined
+  >;
+  const nextRole = { ...existingRole };
+
+  for (const key of visibleNotificationPreferenceKeys(role)) {
+    const item = items[key];
+    if (!item) continue;
+    nextRole[NOTIFICATION_PREFERENCE_STORAGE_KEYS[key]] = {
+      in_app: item.inApp,
+      email: item.email,
+      discord: item.discord,
+    };
+  }
+
+  return { ...raw, [roleKey]: nextRole };
+}
+
+function notificationPreferenceRoleKey(role: NotificationPreferenceRole): "reporter" | "technician" | "admin" {
+  if (role === "technician") return "technician";
+  if (role === "admin") return "admin";
+  return "reporter";
+}
+
+function readStoredChannel(item: unknown, channel: string, fallback: boolean): boolean {
+  if (!item || typeof item !== "object") return fallback;
+  const value = (item as Record<string, unknown>)[channel];
+  return typeof value === "boolean" ? value : fallback;
 }

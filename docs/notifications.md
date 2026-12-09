@@ -6,7 +6,7 @@ Issue #87 加入持久化回收：暫時性寄送失敗會依約五分鐘、十�
 
 Issue #89 加入 `new_ticket` 事件：Ticket 會在必要資料與報修照片提交完成後設定 `notification_ready_at`，trigger 只對符合 Category、active 且已訂閱的 Technician 建立 delivery，並以 Email 呈現最多 160 字的問題描述摘要，不包含 Reporter 電話或 Email。
 
-同一 readiness 點也會產生 `report_submitted` Submission Confirmation：以 `reporter_email` 為收件人，與 Reporter 狀態通知共用 `ticket_status` 偏好開關，讓匿名報修者也收到報修成功確認。
+同一 readiness 點也會產生 `report_submitted` Submission Confirmation：以 `reporter_email` 為收件人，歸入 Reporter 的 own-status 偏好項目，讓匿名報修者也收到報修成功確認。
 
 ## Discord 社交通知
 
@@ -16,13 +16,13 @@ Issue #209 讓個人設定綁定一個自己的 Discord Webhook。Database 沿�
 
 Sender 是獨立的 `send-ticket-social`，同樣只接受內部 service secret。它 claim Social Delivery，用 `resolve_social_notification_target` 解析 target 對應、active、enabled 且事件偏好啟用的 Account，再 POST Discord Webhook，訊息為純繁中文字（短編號、狀態、類別、地點、更新時間、追蹤連結）並固定 `allowed_mentions.parse = []`；Discord 429/5xx 與網路錯誤沿用既有持久重試，其他 4xx 為 terminal failure。
 
-收件規則沿用 In-app Notification：新 Ticket 送 active Admin 與訂閱該 Category 的 active Technician，狀態變更送 assigned Technician、登入 Reporter 與 active Admin。狀態與指派通知三個通道皆不排除操作者。匿名報修者只走 Email，不會產生 Social Delivery。
+收件規則沿用 In-app Notification：新 Ticket 送 active Admin 與訂閱該 Category 的 active Technician，狀態變更送 assigned Technician、登入 Reporter 與 active Admin。狀態與指派通知三個通道皆不排除操作者。匿名報修者只走 Email，不會產生 Social Delivery。偏好依 recipient role、項目與 channel 分開保存；同一事件有多個 role 項目符合時，任一項目對該 channel 開啟就會送出，但同一收件者仍只產生一筆對應通知。
 
 ## 逾期與維修期限延長通知
 
 Pending / In Progress Ticket 的逾期時鐘與 SLA Extension 存在 `ticket_overdue_state`；Pending 三日、In Progress 七日。SLA Extension 會替換逾期邊界，只允許 Admin 或負責 Technician 設定，只有 Admin 可清除，並以 `status_change` 記事留下期限、原因與處理者。
 
-`pg_cron` 每日 01:00 UTC 執行 `notify_overdue_tickets()`，對剛逾期或 SLA Extension 逾期的 Ticket 建立 `ticket_overdue`；設定 SLA Extension 後立即建立 `ticket_sla_extended`。兩種事件都送 active Admin，且走 In-app Notification 與 Email / Social 共用的偏好與派送鏈；去重鍵包含事件時間，因此新的逾期邊界會再次通知，舊事件不會重播。
+`pg_cron` 每日 01:00 UTC 執行 `notify_overdue_tickets()`，對剛逾期或 SLA Extension 逾期的 Ticket 建立 `ticket_overdue`；設定 SLA Extension 後立即建立 `ticket_sla_extended`。兩種事件都送 active Admin，並分別使用 overdue 與 SLA-extension 偏好項目；去重鍵包含事件時間，因此新的逾期邊界會再次通知，舊事件不會重播。
 
 ## 必要 secrets
 
@@ -97,6 +97,7 @@ npx --yes deno check --frozen-lockfile supabase/functions/send-ticket-email/inde
 SQL integration smoke check 位於 `supabase/tests/notification_foundation_smoke.sql`。它會建立暫時 fixture、執行檢查後 `ROLLBACK`；只可在 disposable DB 或已確認可安全交易的環境執行。
 Retry 行為的 SQL integration smoke check 位於 `supabase/tests/notification_retry_smoke.sql`，同樣會在交易內驗證 claim、attempt limit 與 cron scheduling 後 `ROLLBACK`。
 新 Ticket 收件人篩選的 SQL integration smoke check 位於 `supabase/tests/new_ticket_notification_smoke.sql`，會在交易內驗證 readiness gate、active/subscribed Technician 篩選與 delivery 去重後 `ROLLBACK`。
+Role/channel 偏好與 status eligibility 的 SQL smoke check 位於 `supabase/tests/role_channel_notification_preferences_smoke.sql`，會在交易內驗證 nested override、legacy fallback 與 role/channel eligibility 後 `ROLLBACK`。
 社交通知的 Sandbox/DB smoke 位於 `supabase/tests/notification_social_queue_smoke.sql`、`supabase/tests/notification_social_ticket_status_smoke.sql`、`supabase/tests/social_webhook_binding_smoke.sql`；執行時需先套 #210/#211 migration，再於同一 transaction 後 `ROLLBACK`。Edge Function 測試：
 
 ```bash

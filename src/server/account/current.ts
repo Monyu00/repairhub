@@ -48,6 +48,6 @@ export async function readCurrentAccount(adapter: AccountAdapter): Promise<Curre
 
   return {
     ...projection,
-    notificationPreferences: resolveNotificationPreferences(source.profile?.notification_preferences),
+    notificationPreferences: resolveNotificationPreferences(projection.role, source.profile?.notification_preferences),
   };
 }

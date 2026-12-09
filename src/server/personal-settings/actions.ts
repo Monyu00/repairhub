@@ -6,14 +6,16 @@ import type { UserRole } from "@/lib/users/projection";
 import { changePassword, createSupabaseAccountSecurityAdapter, verifyCurrentPassword } from "@/server/account/security";
 import { type AuthenticatedUser, getSession, requireAuth, safeAction } from "@/server/auth/session";
 
-import type { NotificationPreferences } from "./input";
+import type { NotificationPreferences, NotificationPreferenceUpdate } from "./input";
 import {
   avatarInputSchema,
   canDeleteOwnAccount,
   discordWebhookInputSchema,
+  mergeNotificationPreferences,
   notificationPreferencesSchema,
   profileInputSchema,
   socialWebhookSwitchSchema,
+  visibleNotificationPreferenceKeys,
 } from "./input";
 import { bindSocialWebhook, removeSocialWebhook, setSocialWebhookEnabled } from "./social-webhook";
 import { createSupabaseSocialWebhookAdapter, readSocialWebhookStatus } from "./social-webhook-supabase";
@@ -258,8 +260,7 @@ export async function updateMyAvatar(data: { imageDataUrl?: string; remove?: boo
 }
 
 export async function updateNotificationPreferences(data: {
-  ticketStatus: boolean;
-  newTicket: boolean;
+  items: NotificationPreferenceUpdate["items"];
 }): Promise<ProfileResult> {
   return safeAction(async () => {
     const session = await getSession();
@@ -272,14 +273,35 @@ export async function updateNotificationPreferences(data: {
       return { success: false, error: "通知偏好格式不正確" };
     }
 
-    // 全關也是合法值，兩個 key 一律寫入（ADR-0009 契約）。
+    const visibleKeys = visibleNotificationPreferenceKeys(session.role);
+    const items = Object.fromEntries(
+      visibleKeys
+        .map((key) => [key, parsed.data.items[key]] as const)
+        .filter((entry): entry is [(typeof entry)[0], NonNullable<(typeof entry)[1]>] => entry[1] !== undefined),
+    );
+
+    if (Object.keys(items).length === 0) {
+      return { success: false, error: "通知偏好格式不正確" };
+    }
+
+    const { data: profile, error: profileError } = await session.supabase
+      .from("profiles")
+      .select("notification_preferences")
+      .eq("id", session.userId)
+      .maybeSingle();
+
+    if (profileError) {
+      console.error("Failed to read own notification preferences:", profileError);
+      return { success: false, error: "更新通知偏好失敗，請稍後再試" };
+    }
+
+    const preferences = mergeNotificationPreferences(profile?.notification_preferences, session.role, items);
+
+    // 只寫入目前角色的 nested key；其他角色的既有偏好保留不動。
     const { error } = await session.supabase
       .from("profiles")
       .update({
-        notification_preferences: {
-          ticket_status: parsed.data.ticketStatus,
-          new_ticket: parsed.data.newTicket,
-        },
+        notification_preferences: preferences,
       })
       .eq("id", session.userId);
 
