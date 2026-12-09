@@ -18,9 +18,9 @@
 - 新增與重設的密碼最少 8 碼。
 - **工單生命週期閉環**：接單、完工（須附照片與維修說明）、報修者確認或七日自動關單、未完成重開單（Reopen）。
 - **逾期與維修期限延長**：待處理超過三日或維修中超過七日為逾期報修單（Overdue Ticket）；逾期不是新狀態。負責技師或管理員可設定維修期限延長（SLA Extension），只有管理員可清除，逾期通知會送到 Admin。
-- **通知**：Email 通知報修者與已訂閱分類且未關閉偏好的技師；站內通知將新工單送到 Admin 與已訂閱分類的技師，狀態變更送到報修者與指派技師；登入帳號可另綁 Discord Webhook 接收社交通知。偏好關閉會同時停用對應 Email 與站內通知；派送失敗只記錄錯誤與重試時間，不中斷工單寫入。
+- **通知**：依收件角色（報修者／技師／管理員）區分通知內容：新工單送 Admin 與已訂閱分類的技師，狀態異動送指派技師、登入報修者與 Admin，逾期與 SLA 延長送 Admin。Email、站內與 Discord 三個通道的偏好依「角色 × 項目」分開開關；登入帳號可另綁 Discord Webhook 接收社交通知。派送失敗只記錄錯誤與重試時間，不中斷工單寫入。
 - **管理後台**：待修佇列、工單詳情與時間軸、維修紀錄、QR Code 批次產生與匯出、Excel／PDF 報表、滿意度分析、公告與系統設定。
-- **個人設定**：側欄使用者選單可更新基本資料、修改密碼、管理 Passkey、調整通知偏好、綁定 Discord Webhook 與刪除帳號。
+- **個人設定**：側欄使用者選單可更新基本資料、修改密碼、管理 Passkey、依角色與通道調整通知偏好、綁定 Discord Webhook 與刪除帳號。
 - **響應式與主題**：手機現場操作、桌面管理中心兩種密度；淺色／深色模式與主題預設檔，全站使用語意化 CSS 變數。
 
 ## 技術棧
@@ -151,7 +151,7 @@ Mermaid 原始檔：[docs/diagrams/architecture.mmd](docs/diagrams/architecture.
 
 ![工單記事與通知](docs/diagrams/data-model-detail.svg)
 
-工單的附屬表：`ticket_notes` 同時承載維修記事與 `status_change` 流轉紀錄（對照上面的狀態機）、`notification_log` 是 Email 與 Social 派送的帳務（含重試次數與下次嘗試時間，對照通知派送流程）、`notifications` 是每個登入帳號的站內通知記錄、`social_webhooks` 保存 Discord Webhook 的服務端綁定與 target fingerprint、`social_webhook_attempts` 記錄綁定嘗試、`announcements` 由人員發布。圖分兩張是因為 Diagram Design 的 ER 上限為 8 個實體。
+工單的附屬表：`ticket_notes` 同時承載維修記事與 `status_change` 流轉紀錄（對照上面的狀態機）、`notification_log` 是 Email 與 Social 派送的帳務（含收件角色 `recipient_role`、重試次數與下次嘗試時間，對照通知派送流程）、`notifications` 是每個登入帳號的站內通知記錄、`social_webhooks` 保存 Discord Webhook 的服務端綁定與 target fingerprint、`social_webhook_attempts` 記錄綁定嘗試、`announcements` 由人員發布。圖分兩張是因為 Diagram Design 的 ER 上限為 8 個實體。
 
 Mermaid 原始檔：[docs/diagrams/data-model.mmd](docs/diagrams/data-model.mmd)（列出全部 15 張表，含各表未畫進圖的欄位與 unique 條件）。實體定義以 `supabase/migrations/` 為準；各表共通的 `created_at` / `updated_at` 等稽核欄位未畫出。
 
@@ -169,7 +169,7 @@ Mermaid 原始檔：[docs/diagrams/ticket-status.mmd](docs/diagrams/ticket-statu
 
 Mermaid 原始檔：[docs/diagrams/notification-pipeline.mmd](docs/diagrams/notification-pipeline.mmd)。
 
-共用派送鏈為 `enqueue_notification_delivery` → `notification_log` → `invoke_notification_delivery` → `pg_net`。`channel=email` 送 `send-ticket-email` → Resend；`channel=social` 送 `send-ticket-social` → Discord Webhook。事件鍵與 `ON CONFLICT DO NOTHING` 保證同一 Email 收件者或 Discord target 不重複寄送；每筆 delivery 最多五次 claim，其間隔約五分鐘、十五分鐘、一小時與六小時，由 `pg_cron` 每五分鐘接手 pending、已到期 failed 與逾時卡住的 sending 項目。站內通知由同一組偏好與事件資料寫入 `notifications`，不經過外部派送鏈。`ticket_overdue` 由每日 01:00 UTC cron 派生檢查；`ticket_sla_extended` 在設定延長後即時觸發，兩者收件對象為 Admin，詳情、Discord 綁定與 Vault 檢查見 [docs/notifications.md](docs/notifications.md)。
+共用派送鏈為 `enqueue_notification_delivery` → `notification_log` → `invoke_notification_delivery` → `pg_net`。`channel=email` 送 `send-ticket-email` → Resend；`channel=social` 送 `send-ticket-social` → Discord Webhook。事件鍵與 `ON CONFLICT DO NOTHING` 保證同一 Email 收件者或 Discord target 不重複寄送；每筆 delivery 最多五次 claim，其間隔約五分鐘、十五分鐘、一小時與六小時，由 `pg_cron` 每五分鐘接手 pending、已到期 failed 與逾時卡住的 sending 項目。站內通知由同一組偏好與事件資料寫入 `notifications`，不經過外部派送鏈；`notification_log` 與站內通知皆記錄收件角色，偏好依角色 × 項目 × 通道分開判斷（ADR-0015）。`ticket_overdue` 由每日 01:00 UTC cron 派生檢查；`ticket_sla_extended` 在設定延長後即時觸發，兩者收件對象為 Admin，詳情、Discord 綁定與 Vault 檢查見 [docs/notifications.md](docs/notifications.md)。
 
 ## 開發規範
 
@@ -204,3 +204,5 @@ Mermaid 原始檔：[docs/diagrams/notification-pipeline.mmd](docs/diagrams/noti
 - [0012-social-notifications-via-discord-webhooks.md](docs/adr/0012-social-notifications-via-discord-webhooks.md)：社交通知走帳號綁定的 Discord Webhook
 - [0013-optional-reporter-contact-info.md](docs/adr/0013-optional-reporter-contact-info.md)：報修者聯絡資訊可為空
 - [0014-overdue-tickets-as-derived-state.md](docs/adr/0014-overdue-tickets-as-derived-state.md)：逾期報修單是派生狀態
+- [0015-role-and-channel-notification-preferences.md](docs/adr/0015-role-and-channel-notification-preferences.md)：通知偏好改為依收件角色 × 項目 × 通道（取代 ADR-0009／0010 的偏好形狀）
+- [0016-avatar-url-on-profiles.md](docs/adr/0016-avatar-url-on-profiles.md)：頭像存放 avatars bucket、profiles.avatar_url 為單一真相

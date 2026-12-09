@@ -68,19 +68,22 @@ Wizard 會依下列順序處理：
 1. 建立 南臺校園維修通報系統 專用的 scoped Supabase access token，並驗證 `notify.monyu.dev` 的 SPF、DKIM 與 DMARC。
 2. 建立限制在 `notify.monyu.dev` 的 Resend sending key，設定 Edge Function secrets 與 Supabase Vault。
 3. 先部署新版 `send-ticket-email`，再收斂既有 production 的 `pg_net` schema，最後套用 migration 與 retry cron。
-4. 以真實可收信地址完成五種通知、重播去重與暫時性失敗 retry 的 E2E。
+4. 以真實可收信地址完成核心通知事件、重播去重與暫時性失敗 retry 的 E2E。
 
 不要在正式環境使用 `supabase login`，因為瀏覽器登入流程會建立全帳號權限的 token。`SUPABASE_ACCESS_TOKEN` 與資料庫密碼只存在於該次 shell 環境，不會寫入 repo。`RESEND_REPLY_TO` 必須是可收信的監控信箱。
 
-目前五種通知不接收 Resend delivery webhook，這點與 Issue #32 的 out-of-scope 一致；重播去重由 `notification_log` 的 claim 邊界驗證，因此不需要建立沒有 consumer 的 webhook secret。
+目前所有通知事件（`new_ticket`、`report_submitted`、`assigned`、`pending`、`in_progress`、`completed`、`closed`、`cancelled`、`ticket_overdue`、`ticket_sla_extended`）都不接收 Resend delivery webhook，這點與 Issue #32 的 out-of-scope 一致；重播去重由 `notification_log` 的 claim 邊界驗證，因此不需要建立沒有 consumer 的 webhook secret。
 
 ## Production E2E
 
-Wizard 最後會要求部署者建立一筆真實測試 Ticket，依序確認：
+Wizard 最後會要求部署者建立一筆真實測試 Ticket，依序確認（Email 與 Social 兩個通道分別驗證，偏好依收件角色分開）：
 
-- 符合 Category 的 active Technician 收到 `new_ticket`。
+- 符合 Category 的 active Technician 與 active Admin 收到 `new_ticket`。
 - 已綁定且開啟 Social Notification Switch 的帳號在 Discord 收到對應 Social Notification，訊息不含 Reporter 聯絡資訊或完整描述。
-- Reporter 收到 `report_submitted`、`in_progress`、`completed` 與 `closed`。
+- Reporter 收到 `report_submitted`；匿名報修者以 Email 收到，不會產生 Social Delivery。
+- 指派後被指派技師收到 `assigned`；技師自接為 `in_progress`；狀態變更（`pending`／`in_progress`／`completed`／`closed`／`cancelled`）依收件角色送達 Reporter、指派技師與 Admin，同一帳號跨角色時依各自角色偏好判斷。
+- Email 文案依收件角色分開渲染；Discord 訊息為 embed、含短編號與追蹤連結，且 `allowed_mentions.parse = []`。
+- `ticket_overdue` 與 `ticket_sla_extended` 由 cron 與 SLA Extension 流程觸發：可將測試 Ticket 的逾期邊界調近後驗證 Admin 收件，或以 `supabase/tests/role_aware_ticket_notifications_smoke.sql` 驗證。
 - Ledger 的每筆 delivery 都是 `sent`，且 `resend_message_id` 已寫回。
 - 重播已寄送的 delivery 不會再產生 Email。
 - 模擬一筆暫時性失敗的 delivery 後，retry 路徑可送到 `sent`，或永久失敗會留下可診斷的 terminal state。

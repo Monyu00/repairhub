@@ -33,7 +33,7 @@ web
 ## Capabilities and Constraints
 
 - **技術棧與規範**: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4, shadcn/ui (`radix-nova`), Supabase (Auth, Postgres, Storage, Webhooks)。
-- **領域詞彙規範**: 嚴格遵循 [GLOSSARY.md](file:///d:/RepairHub/GLOSSARY.md) 定義之單一領域實體（Ticket, Space, Equipment, Claim, Assignment, Closure, Reopen, Return to Pending）。
+- **領域詞彙規範**: 嚴格遵循 [GLOSSARY.md](GLOSSARY.md) 定義之單一領域實體（Ticket, Space, Equipment, Claim, Assignment, Closure, Reopen, Return to Pending）。
 - **狀態機閉環**: 狀態嚴格流轉（`pending` -> `in_progress` -> `completed` -> `closed` / `cancelled`），完工需附相片與維修說明，逾期 7 天未回覆自動關閉。
 
 ## Brand Commitments
@@ -44,13 +44,13 @@ web
 
 ## Evidence on Hand
 
-- 領域模型與術語手冊：[GLOSSARY.md](file:///d:/RepairHub/GLOSSARY.md)
+- 領域模型與術語手冊：[GLOSSARY.md](GLOSSARY.md)
 - 架構決策記錄：
-  - [0001-supabase-over-firebase.md](file:///d:/RepairHub/docs/adr/0001-supabase-over-firebase.md)
-  - [0002-mixed-auth-anonymous-and-login.md](file:///d:/RepairHub/docs/adr/0002-mixed-auth-anonymous-and-login.md)
-  - [0003-notifications-via-database-webhook.md](file:///d:/RepairHub/docs/adr/0003-notifications-via-database-webhook.md)
-  - [0014-overdue-tickets-as-derived-state.md](file:///d:/RepairHub/docs/adr/0014-overdue-tickets-as-derived-state.md)
-- 系統功能架構與選單定義：[sidebar-items.ts](file:///d:/RepairHub/src/navigation/sidebar/sidebar-items.ts)
+  - [0001-supabase-over-firebase.md](docs/adr/0001-supabase-over-firebase.md)
+  - [0002-mixed-auth-anonymous-and-login.md](docs/adr/0002-mixed-auth-anonymous-and-login.md)
+  - [0003-notifications-via-database-webhook.md](docs/adr/0003-notifications-via-database-webhook.md)
+  - [0014-overdue-tickets-as-derived-state.md](docs/adr/0014-overdue-tickets-as-derived-state.md)
+- 系統功能架構與選單定義：[sidebar-items.ts](src/navigation/sidebar/sidebar-items.ts)
 
 ## Product Principles
 
