@@ -1,6 +1,14 @@
 import type { TicketRecord } from "@/server/tickets/query";
 
-import { matchesKanbanSearch, parseKanbanSortParam, parseKanbanViewParam } from "./kanban-view-state";
+import {
+  matchesKanbanSearch,
+  matchesKanbanStatus,
+  parseKanbanSortParam,
+  parseKanbanStatusFilterParam,
+  parseKanbanViewParam,
+  sortKanbanTickets,
+  toggleKanbanSortParam,
+} from "./kanban-view-state";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -25,11 +33,63 @@ test("parseKanbanViewParam defaults to board for anything else including list", 
   assert.equal(parseKanbanViewParam("../evil"), "board");
 });
 
-test("parseKanbanSortParam only honors the created_at_asc toggle value", () => {
-  assert.equal(parseKanbanSortParam("created_at_asc").ascending, true);
-  assert.equal(parseKanbanSortParam("created_at_desc").ascending, false);
-  assert.equal(parseKanbanSortParam("updated_at_asc").ascending, false);
-  assert.equal(parseKanbanSortParam(undefined).ascending, false);
+test("parseKanbanSortParam honors status and created_at directions", () => {
+  assert.deepEqual(parseKanbanSortParam("created_at_asc"), { field: "created_at", ascending: true });
+  assert.deepEqual(parseKanbanSortParam("created_at_desc"), { field: "created_at", ascending: false });
+  assert.deepEqual(parseKanbanSortParam("status_asc"), { field: "status", ascending: true });
+  assert.deepEqual(parseKanbanSortParam("status_desc"), { field: "status", ascending: false });
+  assert.deepEqual(parseKanbanSortParam("updated_at_asc"), { field: "created_at", ascending: false });
+  assert.deepEqual(parseKanbanSortParam(undefined), { field: "created_at", ascending: false });
+});
+
+test("toggleKanbanSortParam switches the selected field and defaults other fields to ascending", () => {
+  assert.equal(toggleKanbanSortParam("created_at_asc", "created_at"), "created_at_desc");
+  assert.equal(toggleKanbanSortParam("created_at_desc", "created_at"), "created_at_asc");
+  assert.equal(toggleKanbanSortParam("status_desc", "created_at"), "created_at_asc");
+  assert.equal(toggleKanbanSortParam("status_asc", "status"), "status_desc");
+  assert.equal(toggleKanbanSortParam("status_desc", "status"), "status_asc");
+  assert.equal(toggleKanbanSortParam("created_at_desc", "status"), "status_asc");
+  assert.equal(toggleKanbanSortParam(undefined, "status"), "status_asc");
+});
+
+test("parseKanbanStatusFilterParam accepts kanban statuses and defaults to all", () => {
+  assert.equal(parseKanbanStatusFilterParam("pending"), "pending");
+  assert.equal(parseKanbanStatusFilterParam("in_progress"), "in_progress");
+  assert.equal(parseKanbanStatusFilterParam("completed"), "completed");
+  assert.equal(parseKanbanStatusFilterParam(undefined), "all");
+  assert.equal(parseKanbanStatusFilterParam("closed"), "all");
+  assert.equal(parseKanbanStatusFilterParam("../evil"), "all");
+});
+
+test("matchesKanbanStatus matches all and individual kanban statuses", () => {
+  const pendingTicket = { status: "pending" } as unknown as TicketRecord;
+  const completedTicket = { status: "completed" } as unknown as TicketRecord;
+
+  assert.equal(matchesKanbanStatus(pendingTicket, "all"), true);
+  assert.equal(matchesKanbanStatus(pendingTicket, "pending"), true);
+  assert.equal(matchesKanbanStatus(pendingTicket, "completed"), false);
+  assert.equal(matchesKanbanStatus(completedTicket, "completed"), true);
+});
+
+test("sortKanbanTickets orders statuses ascending and uses newest tickets first for ties", () => {
+  const tickets = [
+    { id: "completed", status: "completed", createdAt: "2026-12-01" },
+    { id: "older-pending", status: "pending", createdAt: "2026-12-01" },
+    { id: "in-progress", status: "in_progress", createdAt: "2026-12-02" },
+    { id: "newer-pending", status: "pending", createdAt: "2026-12-03" },
+  ] as unknown as TicketRecord[];
+
+  const ascending = sortKanbanTickets(tickets, { field: "status", ascending: true });
+  assert.deepEqual(
+    ascending.map((ticket) => ticket.id),
+    ["newer-pending", "older-pending", "in-progress", "completed"],
+  );
+
+  const descending = sortKanbanTickets(tickets, { field: "status", ascending: false });
+  assert.deepEqual(
+    descending.map((ticket) => ticket.id),
+    ["completed", "in-progress", "newer-pending", "older-pending"],
+  );
 });
 
 test("matchesKanbanSearch matches id, description, category, location and reporter", () => {

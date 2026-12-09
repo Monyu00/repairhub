@@ -4,6 +4,7 @@ import { Calendar, CheckCircle2, Hand, Mail, MapPin, MessageSquare, Phone, User 
 
 import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
@@ -30,6 +31,7 @@ export function KanbanCard({
   onSendCompletion,
 }: KanbanCardProps) {
   const formattedDate = ticket.createdAt ? formatTicketDate(ticket.createdAt) : "-";
+  const overdueDays = getTicketOverdueDays(ticket);
   const returnToSuffix = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
   const detailHref = `/dashboard/tickets/${ticket.id}${returnToSuffix}`;
 
@@ -55,7 +57,11 @@ export function KanbanCard({
           </div>
 
           <div className="relative z-10 flex flex-col items-end gap-1.5">
-            {showStatus && <TicketStatusBadge status={ticket.status} overdueDays={getTicketOverdueDays(ticket)} />}
+            {showStatus ? (
+              <TicketStatusBadge status={ticket.status} overdueDays={overdueDays} />
+            ) : (
+              overdueDays && <Badge variant="destructive">逾期 {overdueDays} 天</Badge>
+            )}
             {(onClaim ?? onSendCompletion) && (
               <div className="flex flex-col items-end gap-1.5">
                 {onClaim && ticket.status === "pending" && <KanbanClaimButton ticket={ticket} onClaim={onClaim} />}
