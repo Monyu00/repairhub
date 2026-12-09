@@ -92,7 +92,6 @@ async function fetchDashboardSummary(
   }
 
   const assignedTo = isAdmin ? undefined : (viewerContext.userId ?? undefined);
-  const countFilter = { assignedTo, categoryIds };
 
   let resolvedQuery = supabase
     .from("tickets")
@@ -105,9 +104,9 @@ async function fetchDashboardSummary(
   }
 
   const [pendingCount, todayCount, inProgressCount, resolvedRes, openQueue] = await Promise.all([
-    countTickets(supabase, { ...countFilter, status: ["pending"] }),
-    countTickets(supabase, { ...countFilter, fromDate: startOfToday }),
-    countTickets(supabase, { ...countFilter, status: ["in_progress"] }),
+    countTickets(supabase, { categoryIds, status: ["pending"] }),
+    countTickets(supabase, { categoryIds, fromDate: startOfToday }),
+    countTickets(supabase, { categoryIds, status: ["in_progress"], assignedTo }),
     resolvedQuery,
     queryTickets(supabase, {
       status: ["pending", "in_progress"],
