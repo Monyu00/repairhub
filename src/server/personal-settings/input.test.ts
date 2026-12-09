@@ -169,6 +169,44 @@ test("resolveNotificationPreferences 已存在角色資料時缺 key 視為關�
   );
 });
 
+test("Admin 的所有報修狀態與逾期通知可獨立關閉", () => {
+  const enabled = { inApp: true, email: true, discord: true };
+  const disabled = { inApp: false, email: false, discord: false };
+  const existing = {
+    ticket_status: true,
+    new_ticket: true,
+    reporter: { own_ticket_status: { in_app: true, email: true, discord: true } },
+    admin: { sla_extended: { in_app: true, email: true, discord: true } },
+  };
+
+  const reopened = resolveNotificationPreferences("admin", existing);
+  assert.deepEqual(reopened.allTicketStatus, disabled);
+  assert.deepEqual(reopened.overdue, disabled);
+  assert.deepEqual(reopened.slaExtended, enabled);
+  assert.deepEqual(reopened.ownTicketStatus, enabled);
+
+  const saved = mergeNotificationPreferences(existing, "admin", {
+    ownTicketStatus: enabled,
+    allTicketStatus: disabled,
+    overdue: disabled,
+    slaExtended: enabled,
+  });
+
+  assert.deepEqual(saved.admin, {
+    all_ticket_status: { in_app: false, email: false, discord: false },
+    overdue: { in_app: false, email: false, discord: false },
+    sla_extended: { in_app: true, email: true, discord: true },
+  });
+  assert.deepEqual(resolveNotificationPreferences("admin", saved), {
+    assignedTicketStatus: { inApp: false, email: false, discord: false },
+    allTicketStatus: disabled,
+    overdue: disabled,
+    ownTicketStatus: enabled,
+    slaExtended: enabled,
+    subscribedNewTicket: { inApp: false, email: false, discord: false },
+  });
+});
+
 test("changePassword 新密碼少於 8 字元或未填目前密碼會被擋下", () => {
   assert.equal(
     changePasswordSchema.safeParse({ currentPassword: "old-pass-1", newPassword: "1234567" }).success,

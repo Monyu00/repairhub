@@ -188,7 +188,8 @@ export function mergeNotificationPreferences(
     const item = items[key];
     if (!item) continue;
     const group = notificationPreferenceStorageGroup(key, role);
-    const existingGroup = (raw[group] && typeof raw[group] === "object" ? raw[group] : {}) as Record<
+    const currentGroup = next[group];
+    const existingGroup = (currentGroup && typeof currentGroup === "object" ? currentGroup : {}) as Record<
       string,
       Json | undefined
     >;
