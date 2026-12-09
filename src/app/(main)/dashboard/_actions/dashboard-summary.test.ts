@@ -93,7 +93,7 @@ test("Dashboard summary returns Admin counts, 90-day average, and the open queue
   assert.ok(countRequests.every((request) => new URL(request.url).searchParams.get("select") === "id"));
 });
 
-test("Dashboard summary keeps Technician assigned and subscribed Category filters", async () => {
+test("Dashboard summary counts Technician subscriptions separately from assigned work", async () => {
   const technicianId = "00000000-0000-4000-8000-000000000004";
   const categoryId = "00000000-0000-4000-8000-000000000002";
   const { requests, supabase } = createTestSupabase((request) => {
@@ -105,7 +105,10 @@ test("Dashboard summary keeps Technician assigned and subscribed Category filter
     }
 
     if (request.method === "HEAD") {
-      return response(null, 200, 1);
+      const status = params.get("status");
+      if (status?.includes("pending")) return response(null, 200, 1);
+      if (status?.includes("in_progress")) return response(null, 200, 2);
+      return response(null, 200, params.get("assigned_to") ? 1 : 3);
     }
 
     if (params.get("select") === "created_at,updated_at") {
@@ -122,13 +125,27 @@ test("Dashboard summary keeps Technician assigned and subscribed Category filter
   const summary = await fetchDashboardSummary(supabase, { role: "technician", userId: technicianId });
 
   assert.equal(summary.pendingCount, 1);
+  assert.equal(summary.todayCount, 3);
+  assert.equal(summary.inProgressCount, 2);
+  assert.equal(summary.avgResolutionDays, 1);
   assert.equal(summary.openTickets.length, 1);
-  assert.ok(
-    requests
-      .filter((request) => request.url.includes("/rest/v1/tickets"))
-      .every((request) => new URL(request.url).searchParams.get("assigned_to") === `eq.${technicianId}`),
-  );
-  assert.ok(requests.some((request) => new URL(request.url).searchParams.get("category_id") === `in.(${categoryId})`));
+
+  const headRequests = requests.filter((request) => request.method === "HEAD");
+  const param = (request: Request, key: string) => new URL(request.url).searchParams.get(key);
+  const pendingRequest = headRequests.find((request) => param(request, "status")?.includes("pending"));
+  const todayRequest = headRequests.find((request) => param(request, "created_at"));
+  const inProgressRequest = headRequests.find((request) => param(request, "status")?.includes("in_progress"));
+  const resolvedRequest = requests.find((request) => param(request, "select") === "created_at,updated_at");
+
+  assert.ok(pendingRequest && todayRequest && inProgressRequest && resolvedRequest);
+  assert.equal(param(pendingRequest, "assigned_to"), null);
+  assert.equal(param(todayRequest, "assigned_to"), null);
+  assert.equal(param(inProgressRequest, "assigned_to"), `eq.${technicianId}`);
+  assert.equal(param(inProgressRequest, "category_id"), null);
+  assert.equal(param(resolvedRequest, "assigned_to"), `eq.${technicianId}`);
+  assert.equal(param(resolvedRequest, "status"), "in.(completed,closed)");
+  assert.ok(param(resolvedRequest, "updated_at")?.startsWith("gte."));
+  assert.ok([pendingRequest, todayRequest].every((request) => param(request, "category_id") === `in.(${categoryId})`));
 });
 
 test("Dashboard summary fails closed when a Technician profile or Category lookup is unavailable", async () => {
