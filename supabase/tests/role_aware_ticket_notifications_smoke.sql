@@ -199,6 +199,24 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'An Admin assignment must not create an in_progress In-app Notification for the Technician.';
   END IF;
+
+  BEGIN
+    PERFORM public.enqueue_notification_delivery(
+      assigned_ticket_id,
+      'assigned',
+      'role-aware-reporter@example.com',
+      now(),
+      'email',
+      NULL,
+      'reporter'
+    );
+
+    RAISE EXCEPTION 'An unsupported event and recipient role must fail closed.';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'Unsupported notification event and recipient role:%' THEN
+      RAISE;
+    END IF;
+  END;
 END
 $role_aware_ticket_notifications_smoke$;
 

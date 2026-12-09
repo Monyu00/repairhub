@@ -39,6 +39,23 @@ DECLARE
   stable_event_key TEXT;
   target_fingerprint TEXT;
 BEGIN
+  recipient_role := lower(btrim(coalesce(p_recipient_role, 'reporter')));
+  IF NOT (
+    (p_event_type = 'new_ticket'::TEXT AND recipient_role IN ('technician'::TEXT, 'admin'::TEXT))
+    OR (p_event_type = 'report_submitted'::TEXT AND recipient_role = 'reporter'::TEXT)
+    OR (p_event_type = 'assigned'::TEXT AND recipient_role = 'technician'::TEXT)
+    OR (
+      p_event_type IN ('pending'::TEXT, 'in_progress'::TEXT, 'completed'::TEXT, 'closed'::TEXT, 'cancelled'::TEXT)
+      AND recipient_role IN ('reporter'::TEXT, 'technician'::TEXT, 'admin'::TEXT)
+    )
+    OR (
+      p_event_type IN ('ticket_overdue'::TEXT, 'ticket_sla_extended'::TEXT)
+      AND recipient_role = 'admin'::TEXT
+    )
+  ) THEN
+    RAISE EXCEPTION 'Unsupported notification event and recipient role: % / %', p_event_type, recipient_role;
+  END IF;
+
   IF p_channel = 'email' THEN
     IF p_event_type NOT IN (
       'new_ticket', 'report_submitted', 'assigned', 'pending',
@@ -53,7 +70,6 @@ BEGIN
       RETURN;
     END IF;
 
-    recipient_role := lower(btrim(coalesce(p_recipient_role, 'reporter')));
     preference_item := COALESCE(
       NULLIF(btrim(coalesce(p_preference_item, '')), ''),
       CASE recipient_role
@@ -131,6 +147,7 @@ BEGIN
     INTO delivery_id, delivery_status
     FROM public.notification_log AS notification
     WHERE notification.event_key = stable_event_key
+      AND notification.recipient_role = recipient_role
       AND (
         (p_channel = 'email' AND notification.recipient_email = recipient)
         OR (p_channel = 'social' AND notification.target_fingerprint = target_fingerprint)

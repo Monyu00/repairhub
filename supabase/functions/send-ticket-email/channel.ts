@@ -8,7 +8,7 @@ import { type EmailRecipientRole, renderTicketEmail, type TicketEmailData } from
 
 export interface ClaimedEmailDelivery extends ClaimedDelivery {
   recipientEmail: string;
-  recipientRole?: EmailRecipientRole;
+  recipientRole: EmailRecipientRole;
 }
 
 export type TicketEmailDisplayData = Omit<TicketEmailData, "trackingUrl">;
@@ -49,7 +49,7 @@ export function createEmailChannel(
       from: options.from,
       replyTo: options.replyTo,
       to: delivery.recipientEmail,
-      ...renderTicketEmail({ ...ticketData, trackingUrl }, eventType, delivery.recipientRole ?? "reporter"),
+      ...renderTicketEmail({ ...ticketData, trackingUrl }, eventType, delivery.recipientRole),
       idempotencyKey: `repairhub:delivery:${delivery.id}`,
     }),
   };

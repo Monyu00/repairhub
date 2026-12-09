@@ -177,8 +177,7 @@ BEGIN
             NEW.updated_at,
             'social',
             target_fingerprint,
-            'technician',
-            'assigned_ticket_status'
+            'technician'
           );
         END IF;
 

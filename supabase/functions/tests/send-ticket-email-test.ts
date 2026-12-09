@@ -25,6 +25,7 @@ function createDelivery(overrides: Partial<ClaimedEmailDelivery> = {}): ClaimedE
     eventType: "in_progress",
     eventKey: `ticket:${TICKET_ID}:in_progress:1761208200`,
     recipientEmail: "reporter@example.com",
+    recipientRole: "reporter",
     eventAt: "2026-10-23T08:30:00.000Z",
     attemptCount: 1,
     ...overrides,
@@ -32,18 +33,58 @@ function createDelivery(overrides: Partial<ClaimedEmailDelivery> = {}): ClaimedE
 }
 
 test("renders in-progress copy by recipient role", () => {
-  const cases = [
+  const cases: readonly [EmailRecipientRole, string, RegExp][] = [
     ["reporter", "案件 #12345678 已開始維修", /您的報修案件已由維修人員開始處理/],
     ["technician", "案件 #12345678 已由您接手", /您已接手此報修案件/],
     ["admin", "案件 #12345678 已開始維修", /此報修案件已開始處理/],
-  ] as const;
+  ];
 
   for (const [role, subject, intro] of cases) {
-    const message = buildMessage("in_progress", { recipientRole: role as EmailRecipientRole });
+    const message = buildMessage("in_progress", { recipientRole: role });
     assert.equal(message.subject, `【南臺校園維修通報系統】${subject}`);
     assert.match(message.text, intro);
     assert.match(message.html, intro);
   }
+});
+
+test("renders every approved event and recipient-role combination", () => {
+  const cases: readonly [TicketNotificationEvent, EmailRecipientRole, string, RegExp][] = [
+    ["new_ticket", "technician", "新報修案件 #12345678：空調", /符合您訂閱的類別/],
+    ["new_ticket", "admin", "新報修案件 #12345678：空調", /有新的報修案件待處理/],
+    ["report_submitted", "reporter", "報修已收到 #12345678", /報修已成功送出/],
+    ["assigned", "technician", "案件 #12345678 已指派給您", /管理者已指派此報修案件由您處理/],
+    ["pending", "reporter", "案件 #12345678 已退回待處理", /您的報修案件已退回待處理/],
+    ["pending", "technician", "案件 #12345678 已退回待處理", /可重新接手或等待管理員指派/],
+    ["pending", "admin", "案件 #12345678 已退回待處理", /此報修案件已退回待處理/],
+    ["in_progress", "reporter", "案件 #12345678 已開始維修", /您的報修案件已由維修人員開始處理/],
+    ["in_progress", "technician", "案件 #12345678 已由您接手", /您已接手此報修案件/],
+    ["in_progress", "admin", "案件 #12345678 已開始維修", /此報修案件已開始處理/],
+    ["completed", "reporter", "案件 #12345678 已完工，請確認", /您的報修案件已完工/],
+    ["completed", "technician", "案件 #12345678 已完工", /等待報修人確認修復結果/],
+    ["completed", "admin", "案件 #12345678 已完工", /等待報修人確認修復結果/],
+    ["closed", "reporter", "案件 #12345678 已結案", /您的報修案件已完成並結案/],
+    ["closed", "technician", "案件 #12345678 已結案", /此報修案件已完成並結案/],
+    ["closed", "admin", "案件 #12345678 已結案", /此報修案件已完成並結案/],
+    ["cancelled", "reporter", "案件 #12345678 已取消", /您的報修案件已取消/],
+    ["cancelled", "technician", "案件 #12345678 已取消", /此報修案件已取消/],
+    ["cancelled", "admin", "案件 #12345678 已取消", /此報修案件已取消/],
+    ["ticket_overdue", "admin", "報修單 #12345678 已逾期", /已超過有效處理期限/],
+    ["ticket_sla_extended", "admin", "報修單 #12345678 維修期限已延長", /維修期限已延長/],
+  ];
+
+  for (const [eventType, role, subject, intro] of cases) {
+    const message = buildMessage(eventType, { recipientRole: role });
+    assert.equal(message.subject, `【南臺校園維修通報系統】${subject}`);
+    assert.match(message.text, intro);
+    assert.match(message.html, intro);
+  }
+});
+
+test("fails closed for an unsupported event and recipient-role combination", () => {
+  assert.throws(
+    () => renderTicketEmail({ ...createTicketData(), trackingUrl: TRACKING_URL }, "assigned", "reporter"),
+    /Unsupported Email copy/,
+  );
 });
 
 function createTicketData(overrides: Partial<TicketEmailDisplayData> = {}): TicketEmailDisplayData {
