@@ -409,7 +409,7 @@ test("getTechnicianSubscribedCategoryIds fails closed when the subscription read
       viewerContext: { role: "technician", userId: "00000000-0000-4000-8000-000000000001" },
     });
 
-    assert.deepEqual(result, []);
+    assert.equal(result, null);
     assert.deepEqual(operations.filter(({ method }) => method === "eq").map(({ args }) => args), [
       ["technician_id", "00000000-0000-4000-8000-000000000001"],
     ]);
@@ -430,8 +430,8 @@ test("getTechnicianSubscribedCategoryIds fails closed for malformed or missing i
     viewerContext: { role: "technician" },
   });
 
-  assert.deepEqual(malformedResult, []);
-  assert.deepEqual(missingResult, []);
+  assert.equal(malformedResult, null);
+  assert.equal(missingResult, null);
   assert.equal(operations.length, 0);
 });
 
