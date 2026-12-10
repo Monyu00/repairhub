@@ -19,16 +19,10 @@ import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { GripVertical } from "lucide-react";
 import { toast } from "sonner";
 
-import {
-  fetchEligibleTechnicianQueueTicket,
-  fetchTechnicianQueue,
-} from "@/app/(main)/dashboard/(app)/tickets/_actions/queue-actions";
-import { claimTicket } from "@/app/(main)/dashboard/(app)/tickets/[id]/_actions/ticket-actions";
 import { ClaimConfirmDialog } from "@/components/tickets/claim-confirm-dialog";
 import { getTicketStatusPresentation } from "@/components/tickets/ticket-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { TicketRecord } from "@/server/tickets/query";
 
@@ -45,9 +39,12 @@ import {
   parseKanbanViewParam,
   sortKanbanTickets,
 } from "./kanban-view-state";
+import { useTechnicianQueue } from "./use-technician-queue";
 
 interface KanbanBoardProps {
   initialTickets: TicketRecord[];
+  initialSubscribedCategoryIds?: string[];
+  initialQueueError?: boolean;
   userId: string;
   canViewReporter: boolean;
 }
@@ -58,12 +55,19 @@ const COLUMN_EMPTY_HINTS: Record<KanbanColumn, string> = {
   completed: "目前無已完工案件",
 };
 
-export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanBoardProps) {
-  const [tickets, setTickets] = useState<TicketRecord[]>(initialTickets);
-  const [pendingTickets, setPendingTickets] = useState<TicketRecord[]>([]);
-  const [subscribedCategoryIds, setSubscribedCategoryIds] = useState<string[]>([]);
-  const [isLoadingQueue, setIsLoadingQueue] = useState(true);
-  const [queueError, setQueueError] = useState(false);
+export function KanbanBoard({
+  initialTickets,
+  initialSubscribedCategoryIds,
+  initialQueueError,
+  userId,
+  canViewReporter,
+}: KanbanBoardProps) {
+  const { tickets, subscribedCategoryIds, queueError, confirmClaim, complete } = useTechnicianQueue({
+    initialTickets,
+    initialSubscribedCategoryIds,
+    initialQueueError,
+    userId,
+  });
   const [activeTicket, setActiveTicket] = useState<TicketRecord | null>(null);
   const [completionTicket, setCompletionTicket] = useState<TicketRecord | null>(null);
   const [claimCandidate, setClaimCandidate] = useState<TicketRecord | null>(null);
@@ -87,106 +91,10 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  const applyTicketChange = useCallback(async (ticketId: string, event: "INSERT" | "UPDATE") => {
-    const result = await fetchEligibleTechnicianQueueTicket(ticketId);
-    if (!result.success) {
-      console.error("Error fetching ticket eligibility:", result.error);
-      return;
-    }
-
-    const eligibleTicket = result.ticket;
-    if (!eligibleTicket) {
-      if (event === "UPDATE") {
-        setPendingTickets((prev) => prev.filter((t) => t.id !== ticketId));
-      }
-      return;
-    }
-
-    setPendingTickets((prev) => {
-      if (prev.some((t) => t.id === eligibleTicket.id)) return prev;
-      return [eligibleTicket, ...prev];
-    });
-    if (event === "UPDATE") {
-      setTickets((prev) => prev.filter((t) => t.id !== eligibleTicket.id));
-    }
-  }, []);
-
-  const supabase = createClient();
-
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadQueue() {
-      setIsLoadingQueue(true);
-
-      const result = await fetchTechnicianQueue();
-
-      if (isMounted) {
-        if (!result.success) {
-          console.error("Error fetching technician queue:", result.error);
-          setPendingTickets([]);
-          setSubscribedCategoryIds([]);
-          setQueueError(true);
-        } else {
-          setPendingTickets(result.tickets);
-          setSubscribedCategoryIds(result.subscribedCategoryIds);
-          setQueueError(false);
-        }
-        setIsLoadingQueue(false);
-      }
-    }
-
-    void loadQueue();
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (subscribedCategoryIds.length === 0) return;
-
-    const channelName = `technician-kanban-pending-${userId}`;
-    const channel = supabase.channel(channelName);
-
-    channel
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "tickets",
-          filter: "status=eq.pending",
-        },
-        async (payload) => {
-          const newRecord = payload.new as { id: string };
-          await applyTicketChange(newRecord.id, "INSERT");
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "tickets",
-        },
-        async (payload) => {
-          const updatedRecord = payload.new as { id: string };
-          await applyTicketChange(updatedRecord.id, "UPDATE");
-        },
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [applyTicketChange, userId, subscribedCategoryIds, supabase]);
-
   const filteredTickets = useMemo(() => {
-    const all = [...pendingTickets, ...tickets];
-    if (!query.trim()) return all;
-    return all.filter((ticket) => matchesKanbanSearch(ticket, query));
-  }, [pendingTickets, tickets, query]);
+    if (!query.trim()) return tickets;
+    return tickets.filter((ticket) => matchesKanbanSearch(ticket, query));
+  }, [tickets, query]);
 
   const tableTickets = useMemo(() => {
     return filteredTickets.filter((ticket) => matchesKanbanStatus(ticket, statusFilter));
@@ -196,28 +104,14 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
     return sortKanbanTickets(tableTickets, sort);
   }, [tableTickets, sort]);
 
-  const updateTicketStatus = useCallback((ticketId: string, status: TicketRecord["status"]) => {
-    setTickets((prev) => prev.map((t) => (t.id === ticketId ? { ...t, status } : t)));
-  }, []);
-
-  const confirmClaim = async (ticketId: string) => {
+  const handleConfirmClaim = async (ticketId: string) => {
     try {
-      const res = await claimTicket(ticketId);
-
-      if (!res.success) {
-        return res;
-      }
-
       const ticket = claimCandidate?.id === ticketId ? claimCandidate : null;
-      if (ticket) {
-        toast.success("已成功接單");
-        setPendingTickets((prev) => prev.filter((t) => t.id !== ticket.id));
-        setTickets((prev) =>
-          prev.some((t) => t.id === ticket.id) ? prev : [{ ...ticket, status: "in_progress" }, ...prev],
-        );
-      }
+      if (!ticket) return { success: false, error: "找不到要接單的報修單" };
 
-      return res;
+      const result = await confirmClaim(ticket);
+      if (result.success) toast.success("已成功接單");
+      return result;
     } catch (err) {
       console.error("Failed to claim ticket:", err);
       return { success: false, error: "無法執行搶單，請檢查網路連線" };
@@ -269,7 +163,7 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
                 canViewReporter={canViewReporter}
                 returnTo={returnTo}
                 actions={{ onClaim: openClaimDialog, onSendCompletion: setCompletionTicket }}
-                isLoading={column === "pending" && isLoadingQueue}
+                isLoading={false}
                 emptyHint={column === "pending" ? pendingEmptyHint : COLUMN_EMPTY_HINTS[column]}
               />
             ))}
@@ -314,16 +208,12 @@ export function KanbanBoard({ initialTickets, userId, canViewReporter }: KanbanB
         </div>
       )}
 
-      <CompletionDialog
-        ticket={completionTicket}
-        onClose={() => setCompletionTicket(null)}
-        onCompleted={(ticketId) => updateTicketStatus(ticketId, "completed")}
-      />
+      <CompletionDialog ticket={completionTicket} onClose={() => setCompletionTicket(null)} onCompleted={complete} />
 
       <ClaimConfirmDialog
         key={claimCandidate?.id ?? "none"}
         ticket={claimCandidate}
-        onConfirm={confirmClaim}
+        onConfirm={handleConfirmClaim}
         onClose={() => setClaimCandidate(null)}
       />
     </div>
