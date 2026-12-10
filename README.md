@@ -50,7 +50,7 @@ npm run dev
 | 指令                                   | 用途                             |
 | -------------------------------------- | -------------------------------- |
 | `npm run dev`                          | 啟動開發伺服器                   |
-| `npm run build`                        | 產出正式版本（使用 `--webpack`） |
+| `npm run build`                        | 產出正式版本（使用 Turbopack） |
 | `npm run start`                        | 啟動正式版本                     |
 | `npm run lint` / `npm run check`       | Biome 檢查                       |
 | `npm run check:fix` / `npm run format` | 自動修正與排版                   |
