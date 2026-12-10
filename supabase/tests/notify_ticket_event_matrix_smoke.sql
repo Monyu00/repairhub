@@ -307,6 +307,26 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO row_count
+  FROM public.notifications
+  WHERE ticket_id = report_ticket_id
+    AND event_type = 'new_ticket'
+    AND recipient_id IN (technician_id, admin_id);
+
+  IF row_count <> 0 THEN
+    RAISE EXCEPTION 'Submission Confirmation must not create staff new-ticket In-app rows, found %.', row_count;
+  END IF;
+
+  SELECT count(*) INTO row_count
+  FROM public.notification_log
+  WHERE ticket_id = report_ticket_id
+    AND event_type = 'new_ticket'
+    AND recipient_email IN ('dispatch.technician@example.com', 'dispatch.admin@example.com');
+
+  IF row_count <> 0 THEN
+    RAISE EXCEPTION 'Submission Confirmation must not create staff new-ticket Deliveries, found %.', row_count;
+  END IF;
+
+  SELECT count(*) INTO row_count
   FROM public.notification_log
   WHERE ticket_id = report_ticket_id
     AND event_type = 'report_submitted'

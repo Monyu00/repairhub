@@ -20,7 +20,6 @@ DECLARE
   reporter_ticket_id UUID := gen_random_uuid();
   disabled_reporter_ticket_id UUID := gen_random_uuid();
   failure_ticket_id UUID := gen_random_uuid();
-  eligibility_count INTEGER;
   row_count INTEGER;
 BEGIN
   INSERT INTO public.buildings (id, name, code)
@@ -175,53 +174,6 @@ BEGIN
       'failure-reporter@example.com'
     );
 
-  SELECT count(*), count(*) FILTER (WHERE eligible_for_in_app)
-  INTO eligibility_count, row_count
-  FROM public.resolve_ticket_new_ticket_eligibility(staff_ticket_id, NULL);
-
-  IF eligibility_count <> 6 OR row_count <> 5 THEN
-    RAISE EXCEPTION 'Expected five active eligible staff, found % in-app of %.', row_count, eligibility_count;
-  END IF;
-
-  SELECT count(*), count(*) FILTER (
-    WHERE account_id IS NULL
-      AND eligible_for_email
-      AND NOT eligible_for_social
-      AND target_fingerprint IS NULL
-  )
-  INTO eligibility_count, row_count
-  FROM public.resolve_ticket_submission_confirmation_eligibility(
-    'anonymous-reporter@example.com'
-  );
-
-  IF eligibility_count <> 1 OR row_count <> 1 THEN
-    RAISE EXCEPTION 'Expected one anonymous Reporter confirmation with no account eligibility, found % of %.', row_count, eligibility_count;
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.resolve_ticket_new_ticket_eligibility(staff_ticket_id, NULL)
-    WHERE account_id = shared_admin_id
-      AND eligible_for_in_app
-      AND NOT eligible_for_email
-      AND eligible_for_social
-      AND target_fingerprint = 'readiness-shared-target'
-  ) THEN
-    RAISE EXCEPTION 'Expected an active Admin to resolve In-app and Social eligibility.';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.resolve_ticket_new_ticket_eligibility(staff_ticket_id, NULL)
-    WHERE account_id = subscribed_technician_id
-      AND eligible_for_in_app
-      AND eligible_for_email
-      AND eligible_for_social
-      AND target_fingerprint = 'readiness-technician-target'
-  ) THEN
-    RAISE EXCEPTION 'Expected a subscribed Technician to resolve all three channels.';
-  END IF;
-
   PERFORM set_config(
     'request.jwt.claims',
     json_build_object('sub', actor_technician_id::text, 'role', 'authenticated')::text,
@@ -341,16 +293,14 @@ BEGIN
   WHERE id = reporter_ticket_id;
 
   SELECT count(*) INTO row_count
-  FROM public.resolve_ticket_submission_confirmation_eligibility(
-    'REPORTER.READY@example.com'
-  )
-  WHERE account_id IS NULL
-    AND eligible_for_email
-    AND NOT eligible_for_social
-    AND target_fingerprint IS NULL;
+  FROM public.notification_log
+  WHERE ticket_id = reporter_ticket_id
+    AND event_type = 'report_submitted'
+    AND channel = 'email'
+    AND recipient_email = 'reporter.ready@example.com';
 
   IF row_count <> 1 THEN
-    RAISE EXCEPTION 'Expected mixed-case Reporter email eligibility without a Social match.';
+    RAISE EXCEPTION 'Expected the normalized mixed-case Reporter email confirmation.';
   END IF;
 
   SELECT count(*) INTO row_count
@@ -415,22 +365,17 @@ BEGIN
     RAISE EXCEPTION 'Notification failure must not block readiness.';
   END IF;
 
-  IF has_function_privilege('anon', 'public.resolve_ticket_new_ticket_eligibility(UUID, UUID)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.resolve_ticket_new_ticket_eligibility(UUID, UUID)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'Ticket Event Eligibility must not be public.';
-  END IF;
-
   IF has_function_privilege(
     'anon',
-    'public.resolve_ticket_submission_confirmation_eligibility(TEXT)',
+    'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN)',
     'EXECUTE'
   )
     OR has_function_privilege(
       'authenticated',
-      'public.resolve_ticket_submission_confirmation_eligibility(TEXT)',
+      'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN)',
       'EXECUTE'
     ) THEN
-    RAISE EXCEPTION 'Submission Confirmation eligibility must not be public.';
+    RAISE EXCEPTION 'Notification dispatch must not be public.';
   END IF;
 END
 $readiness_eligibility_smoke$;
