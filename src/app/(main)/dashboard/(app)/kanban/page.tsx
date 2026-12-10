@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { fetchTechnicianQueue } from "@/app/(main)/dashboard/(app)/tickets/_actions/queue-actions";
 import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/server/auth/session";
 import { queryTickets } from "@/server/tickets/query";
@@ -24,16 +25,19 @@ export default async function Page() {
 
   const supabase = session.supabase ?? (await createClient());
 
-  const { tickets } = await queryTickets(supabase, {
-    status: ["in_progress", "completed"],
-    assignedTo: session.userId,
-    sort: { field: "created_at", ascending: false },
-    viewerContext: {
-      role: session.role,
-      userId: session.userId,
-      email: session.email,
-    },
-  });
+  const [queue, assignedTickets] = await Promise.all([
+    fetchTechnicianQueue(),
+    queryTickets(supabase, {
+      status: ["in_progress", "completed"],
+      assignedTo: session.userId,
+      sort: { field: "created_at", ascending: false },
+      viewerContext: {
+        role: session.role,
+        userId: session.userId,
+        email: session.email,
+      },
+    }),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -42,7 +46,13 @@ export default async function Page() {
         <p className="text-muted-foreground text-sm">檢視待處理案件與您承接的維修進度</p>
       </div>
 
-      <KanbanBoard initialTickets={tickets} userId={session.userId} canViewReporter={true} />
+      <KanbanBoard
+        initialTickets={queue.success ? [...queue.tickets, ...assignedTickets.tickets] : assignedTickets.tickets}
+        initialSubscribedCategoryIds={queue.success ? queue.subscribedCategoryIds : []}
+        initialQueueError={!queue.success}
+        userId={session.userId}
+        canViewReporter={true}
+      />
     </div>
   );
 }
