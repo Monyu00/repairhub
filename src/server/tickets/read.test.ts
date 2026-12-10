@@ -4,8 +4,8 @@ import {
   getMyTickets,
   getPublicTickets,
   getRepairRecords,
+  getTechnicianCategoryIds,
   getTechnicianQueueTickets,
-  getTechnicianSubscribedCategoryIds,
   type TechnicianQueueOptions,
   type TicketReadAdapter,
 } from "./read";
@@ -352,7 +352,7 @@ test("getPublicTickets fails closed when the read fails", async () => {
   }
 });
 
-test("getTechnicianQueueTickets applies pending status, subscribed categories, default ordering, and redaction", async () => {
+test("getTechnicianQueueTickets applies pending status, Technician Categories, default ordering, and redaction", async () => {
   const categoryIds = ["00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000003"];
   const { adapter, operations } = createTechnicianQueueAdapter({
     categoryIds,
@@ -377,27 +377,28 @@ test("getTechnicianQueueTickets applies pending status, subscribed categories, d
     operations.find(({ method }) => method === "range"),
     undefined,
   );
-  assert.deepEqual(result.subscribedCategoryIds, categoryIds);
+  assert.deepEqual(result.technicianCategoryIds, categoryIds);
   assert.equal(result.totalCount, 1);
   assert.equal(result.tickets[0]?.reporterEmail, "reporter@example.com");
 });
 
-test("getTechnicianSubscribedCategoryIds reads subscribed categories for the technician", async () => {
+test("getTechnicianCategoryIds reads Technician Categories for the technician", async () => {
   const technicianId = "00000000-0000-4000-8000-000000000001";
   const categoryIds = ["00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000003"];
   const { adapter, operations } = createTechnicianQueueAdapter({ categoryIds });
 
-  const result = await getTechnicianSubscribedCategoryIds(adapter, {
+  const result = await getTechnicianCategoryIds(adapter, {
     viewerContext: { role: "technician", userId: technicianId },
   });
 
   assert.deepEqual(result, categoryIds);
-  assert.deepEqual(operations.filter(({ method }) => method === "eq").map(({ args }) => args), [
-    ["technician_id", technicianId],
-  ]);
+  assert.deepEqual(
+    operations.filter(({ method }) => method === "eq").map(({ args }) => args),
+    [["technician_id", technicianId]],
+  );
 });
 
-test("getTechnicianSubscribedCategoryIds fails closed when the subscription read fails", async () => {
+test("getTechnicianCategoryIds fails closed when the category read fails", async () => {
   const originalConsoleError = console.error;
   console.error = () => undefined;
   const { adapter, operations } = createTechnicianQueueAdapter({
@@ -405,28 +406,29 @@ test("getTechnicianSubscribedCategoryIds fails closed when the subscription read
   });
 
   try {
-    const result = await getTechnicianSubscribedCategoryIds(adapter, {
+    const result = await getTechnicianCategoryIds(adapter, {
       viewerContext: { role: "technician", userId: "00000000-0000-4000-8000-000000000001" },
     });
 
     assert.equal(result, null);
-    assert.deepEqual(operations.filter(({ method }) => method === "eq").map(({ args }) => args), [
-      ["technician_id", "00000000-0000-4000-8000-000000000001"],
-    ]);
+    assert.deepEqual(
+      operations.filter(({ method }) => method === "eq").map(({ args }) => args),
+      [["technician_id", "00000000-0000-4000-8000-000000000001"]],
+    );
   } finally {
     console.error = originalConsoleError;
   }
 });
 
-test("getTechnicianSubscribedCategoryIds fails closed for malformed or missing identity", async () => {
+test("getTechnicianCategoryIds fails closed for malformed or missing identity", async () => {
   const { adapter, operations } = createTechnicianQueueAdapter({
     categoryIds: ["00000000-0000-4000-8000-000000000002"],
   });
 
-  const malformedResult = await getTechnicianSubscribedCategoryIds(adapter, {
+  const malformedResult = await getTechnicianCategoryIds(adapter, {
     viewerContext: { role: "technician", userId: "not-a-technician" },
   });
-  const missingResult = await getTechnicianSubscribedCategoryIds(adapter, {
+  const missingResult = await getTechnicianCategoryIds(adapter, {
     viewerContext: { role: "technician" },
   });
 
@@ -706,7 +708,7 @@ test("getTechnicianQueueTickets fails closed when category subscription cannot b
     viewerContext: { role: "technician", userId: "00000000-0000-4000-8000-000000000001" },
   });
 
-  assert.deepEqual(result, { tickets: [], totalCount: 0, subscribedCategoryIds: [] });
+  assert.deepEqual(result, { tickets: [], totalCount: 0, technicianCategoryIds: [] });
   assert.equal(operations.length, 2);
 });
 
@@ -724,7 +726,7 @@ test("getTechnicianQueueTickets fails closed when the ticket read fails", async 
       viewerContext: { role: "technician", userId: "00000000-0000-4000-8000-000000000001" },
     });
 
-    assert.deepEqual(result, { tickets: [], totalCount: 0, subscribedCategoryIds: [categoryId] });
+    assert.deepEqual(result, { tickets: [], totalCount: 0, technicianCategoryIds: [categoryId] });
     assert.equal(operations.length, 7);
   } finally {
     console.error = originalConsoleError;
@@ -743,8 +745,8 @@ test("getTechnicianQueueTickets fails closed for malformed or missing identity",
     viewerContext: { role: "technician" },
   });
 
-  assert.deepEqual(malformedResult, { tickets: [], totalCount: 0, subscribedCategoryIds: [] });
-  assert.deepEqual(missingResult, { tickets: [], totalCount: 0, subscribedCategoryIds: [] });
+  assert.deepEqual(malformedResult, { tickets: [], totalCount: 0, technicianCategoryIds: [] });
+  assert.deepEqual(missingResult, { tickets: [], totalCount: 0, technicianCategoryIds: [] });
   assert.equal(operations.length, 0);
 });
 
