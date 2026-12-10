@@ -5,6 +5,7 @@ import {
   getPublicTickets,
   getRepairRecords,
   getTechnicianQueueTickets,
+  getTechnicianSubscribedCategoryIds,
   type TechnicianQueueOptions,
   type TicketReadAdapter,
 } from "./read";
@@ -379,6 +380,59 @@ test("getTechnicianQueueTickets applies pending status, subscribed categories, d
   assert.deepEqual(result.subscribedCategoryIds, categoryIds);
   assert.equal(result.totalCount, 1);
   assert.equal(result.tickets[0]?.reporterEmail, "reporter@example.com");
+});
+
+test("getTechnicianSubscribedCategoryIds reads subscribed categories for the technician", async () => {
+  const technicianId = "00000000-0000-4000-8000-000000000001";
+  const categoryIds = ["00000000-0000-4000-8000-000000000002", "00000000-0000-4000-8000-000000000003"];
+  const { adapter, operations } = createTechnicianQueueAdapter({ categoryIds });
+
+  const result = await getTechnicianSubscribedCategoryIds(adapter, {
+    viewerContext: { role: "technician", userId: technicianId },
+  });
+
+  assert.deepEqual(result, categoryIds);
+  assert.deepEqual(operations.filter(({ method }) => method === "eq").map(({ args }) => args), [
+    ["technician_id", technicianId],
+  ]);
+});
+
+test("getTechnicianSubscribedCategoryIds fails closed when the subscription read fails", async () => {
+  const originalConsoleError = console.error;
+  console.error = () => undefined;
+  const { adapter, operations } = createTechnicianQueueAdapter({
+    categoryError: { message: "read failed" },
+  });
+
+  try {
+    const result = await getTechnicianSubscribedCategoryIds(adapter, {
+      viewerContext: { role: "technician", userId: "00000000-0000-4000-8000-000000000001" },
+    });
+
+    assert.deepEqual(result, []);
+    assert.deepEqual(operations.filter(({ method }) => method === "eq").map(({ args }) => args), [
+      ["technician_id", "00000000-0000-4000-8000-000000000001"],
+    ]);
+  } finally {
+    console.error = originalConsoleError;
+  }
+});
+
+test("getTechnicianSubscribedCategoryIds fails closed for malformed or missing identity", async () => {
+  const { adapter, operations } = createTechnicianQueueAdapter({
+    categoryIds: ["00000000-0000-4000-8000-000000000002"],
+  });
+
+  const malformedResult = await getTechnicianSubscribedCategoryIds(adapter, {
+    viewerContext: { role: "technician", userId: "not-a-technician" },
+  });
+  const missingResult = await getTechnicianSubscribedCategoryIds(adapter, {
+    viewerContext: { role: "technician" },
+  });
+
+  assert.deepEqual(malformedResult, []);
+  assert.deepEqual(missingResult, []);
+  assert.equal(operations.length, 0);
 });
 
 test("getEligibleTechnicianQueueTicket returns exact queue semantics and fails closed", async () => {

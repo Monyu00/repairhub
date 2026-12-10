@@ -32,6 +32,10 @@ export interface TechnicianQueueOptions {
   viewerContext: QueryTicketsOptions["viewerContext"];
 }
 
+export interface TechnicianSubscribedCategoriesOptions {
+  viewerContext: QueryTicketsOptions["viewerContext"];
+}
+
 export interface TechnicianQueueResult extends QueryTicketsResult {
   subscribedCategoryIds: string[];
 }
@@ -127,10 +131,9 @@ export async function getTechnicianQueueTickets(
     return { tickets: [], totalCount: 0, subscribedCategoryIds: [] };
   }
 
-  const subscribedCategoryIds = await readTechnicianCategoryIds(adapter, userId, "getTechnicianQueueTickets");
-  if (!subscribedCategoryIds) {
-    return { tickets: [], totalCount: 0, subscribedCategoryIds: [] };
-  }
+  const subscribedCategoryIds = await getTechnicianSubscribedCategoryIds(adapter, {
+    viewerContext: options.viewerContext,
+  });
   if (subscribedCategoryIds.length === 0) {
     return { tickets: [], totalCount: 0, subscribedCategoryIds };
   }
@@ -142,6 +145,18 @@ export async function getTechnicianQueueTickets(
   });
 
   return { ...result, subscribedCategoryIds };
+}
+
+export async function getTechnicianSubscribedCategoryIds(
+  adapter: TicketReadAdapter,
+  { viewerContext }: TechnicianSubscribedCategoriesOptions,
+): Promise<string[]> {
+  const { userId } = viewerContext;
+  if (!userId || !UUID_PATTERN.test(userId)) {
+    return [];
+  }
+
+  return (await readTechnicianCategoryIds(adapter, userId, "getTechnicianSubscribedCategoryIds")) ?? [];
 }
 
 export async function getEligibleTechnicianQueueTicket(
@@ -159,14 +174,7 @@ export async function getEligibleTechnicianQueueTicket(
     return null;
   }
 
-  const subscribedCategoryIds = await readTechnicianCategoryIds(
-    adapter,
-    viewerContext.userId,
-    "getEligibleTechnicianQueueTicket",
-  );
-  if (!subscribedCategoryIds) {
-    return null;
-  }
+  const subscribedCategoryIds = await getTechnicianSubscribedCategoryIds(adapter, { viewerContext });
   if (subscribedCategoryIds.length === 0) {
     return null;
   }
