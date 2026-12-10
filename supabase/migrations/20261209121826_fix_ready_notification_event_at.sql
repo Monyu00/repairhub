@@ -6,7 +6,7 @@ CREATE OR REPLACE FUNCTION public.enqueue_notification_delivery(
   p_channel TEXT DEFAULT 'email',
   p_target_fingerprint TEXT DEFAULT NULL,
   p_recipient_role TEXT DEFAULT 'reporter',
-  p_event_key TEXT
+  p_preference_item TEXT DEFAULT NULL
 )
 RETURNS VOID
 LANGUAGE plpgsql
@@ -16,6 +16,7 @@ AS $$
 DECLARE
   delivery_id UUID;
   delivery_status TEXT;
+  preference_item TEXT;
   recipient TEXT;
   recipient_role TEXT;
   stable_event_key TEXT;
@@ -52,6 +53,27 @@ BEGIN
       RETURN;
     END IF;
 
+    preference_item := COALESCE(
+      NULLIF(btrim(coalesce(p_preference_item, '')), ''),
+      CASE recipient_role
+        WHEN 'technician'::TEXT THEN
+          CASE p_event_type
+            WHEN 'new_ticket'::TEXT THEN 'subscribed_new_ticket'
+            ELSE 'assigned_ticket_status'
+          END
+        WHEN 'admin'::TEXT THEN
+          CASE p_event_type
+            WHEN 'ticket_overdue'::TEXT THEN 'overdue'
+            WHEN 'ticket_sla_extended'::TEXT THEN 'sla_extended'
+            ELSE 'all_ticket_status'
+          END
+        ELSE 'own_ticket_status'
+      END
+    );
+
+    IF NOT public.notification_preference_enabled(recipient, recipient_role, preference_item, 'email') THEN
+      RETURN;
+    END IF;
   ELSIF p_channel = 'social' THEN
     target_fingerprint := lower(btrim(coalesce(p_target_fingerprint, '')));
     IF target_fingerprint = '' THEN
@@ -65,9 +87,17 @@ BEGIN
     RAISE EXCEPTION 'Unsupported notification channel: %', p_channel;
   END IF;
 
-  stable_event_key := lower(btrim(coalesce(p_event_key, '')));
-  IF stable_event_key = '' THEN
-    RAISE EXCEPTION 'Event key is required for notification delivery.';
+  IF p_event_type IN ('new_ticket', 'report_submitted') THEN
+    stable_event_key := format('ticket:%s:%s', p_ticket_id, p_event_type);
+  ELSIF p_event_at IS NULL THEN
+    RAISE EXCEPTION 'Event timestamp is required for notification event type: %', p_event_type;
+  ELSE
+    stable_event_key := format(
+      'ticket:%s:%s:%s',
+      p_ticket_id,
+      p_event_type,
+      extract(epoch FROM p_event_at)::text
+    );
   END IF;
 
   INSERT INTO public.notification_log (
