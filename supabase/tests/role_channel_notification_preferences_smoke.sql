@@ -8,7 +8,7 @@ DECLARE
   ticket_id UUID := gen_random_uuid();
   admin_id UUID := gen_random_uuid();
   technician_id UUID := gen_random_uuid();
-  eligible RECORD;
+  row_count INTEGER;
 BEGIN
   INSERT INTO public.buildings (id, name, code)
   VALUES (building_id, 'Role Channel Preference Building', 'RCP-' || left(building_id::text, 8));
@@ -75,6 +75,10 @@ BEGIN
     technician_id
   );
 
+  UPDATE public.tickets
+  SET status = 'completed'
+  WHERE id = ticket_id;
+
   IF public.notification_preference_enabled(
     'role-channel-admin@example.com', 'admin', 'all_ticket_status', 'discord'
   ) THEN
@@ -109,23 +113,57 @@ BEGIN
     RAISE EXCEPTION 'A shared Discord target must resolve when any bound Account enables the item.';
   END IF;
 
-  FOR eligible IN
-    SELECT *
-    FROM public.resolve_ticket_status_eligibility(ticket_id, 'completed')
-    WHERE recipient_id IN (admin_id, technician_id)
-  LOOP
-    IF eligible.recipient_kind = 'reporter'::TEXT AND NOT eligible.eligible_for_in_app THEN
-      RAISE EXCEPTION 'The Reporter own-status in-app preference must remain enabled.';
-    END IF;
+  SELECT count(*) INTO row_count
+  FROM public.notifications
+  WHERE ticket_id = ticket_id
+    AND recipient_id = technician_id
+    AND event_type = 'completed';
 
-    IF eligible.recipient_kind = 'technician'::TEXT AND eligible.eligible_for_email THEN
-      RAISE EXCEPTION 'The Technician assigned-status Email preference must be disabled.';
-    END IF;
+  IF row_count <> 1 THEN
+    RAISE EXCEPTION 'The assigned Technician in-app preference must produce one status row, found %.', row_count;
+  END IF;
 
-    IF eligible.recipient_kind = 'admin'::TEXT AND eligible.eligible_for_social THEN
-      RAISE EXCEPTION 'The Admin all-status Discord preference must be disabled.';
-    END IF;
-  END LOOP;
+  IF EXISTS (
+    SELECT 1
+    FROM public.notifications
+    WHERE ticket_id = ticket_id
+      AND recipient_id = admin_id
+  ) THEN
+    RAISE EXCEPTION 'The Admin all-status in-app preference must be disabled.';
+  END IF;
+
+  SELECT count(*) INTO row_count
+  FROM public.notification_log
+  WHERE ticket_id = ticket_id
+    AND event_type = 'completed'
+    AND channel = 'email'
+    AND recipient_email = 'role-channel-admin@example.com';
+
+  IF row_count <> 1 THEN
+    RAISE EXCEPTION 'The Admin all-status Email preference must produce one delivery, found %.', row_count;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM public.notification_log
+    WHERE ticket_id = ticket_id
+      AND event_type = 'completed'
+      AND channel = 'email'
+      AND recipient_email = 'role-channel-technician@example.com'
+  ) THEN
+    RAISE EXCEPTION 'The Technician assigned-status Email preference must be disabled.';
+  END IF;
+
+  SELECT count(*) INTO row_count
+  FROM public.notification_log
+  WHERE ticket_id = ticket_id
+    AND event_type = 'completed'
+    AND channel = 'social'
+    AND target_fingerprint = 'shared-target-fingerprint';
+
+  IF row_count <> 1 THEN
+    RAISE EXCEPTION 'The Technician assigned-status Discord preference must produce one deduplicated delivery, found %.', row_count;
+  END IF;
 END
 $role_channel_notification_preferences_smoke$;
 

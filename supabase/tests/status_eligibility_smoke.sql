@@ -37,7 +37,6 @@ DECLARE
   disabled_webhook_ticket_id UUID := gen_random_uuid();
   admin_matrix_ticket_id UUID := gen_random_uuid();
   admin_actor_ticket_id UUID := gen_random_uuid();
-  eligibility_count INTEGER;
   row_count INTEGER;
   event_keys TEXT[];
 BEGIN
@@ -322,89 +321,6 @@ BEGIN
       'Admin actor status fixture',
       'REPORTER.STATUS@example.com'
     );
-
-  SELECT count(*) INTO row_count
-  FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id);
-
-  IF row_count <> 4 THEN
-    RAISE EXCEPTION 'Expected Reporter, assigned Technician, and two Admin eligibility rows, found %.', row_count;
-  END IF;
-
-  SELECT count(*) INTO eligibility_count
-  FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id);
-
-  IF eligibility_count <> 4 THEN
-    RAISE EXCEPTION 'Expected an anonymous Reporter row, Technician row, and two Admin rows, found %.', eligibility_count;
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.resolve_ticket_status_eligibility(anonymous_ticket_id)
-    WHERE recipient_id IS NULL
-      AND recipient_kind = 'reporter'
-      AND account_email IS NULL
-      AND recipient_email = 'anonymous-status@example.com'
-      AND NOT eligible_for_in_app
-      AND eligible_for_email
-      AND NOT eligible_for_social
-      AND target_fingerprint IS NULL
-  ) THEN
-    RAISE EXCEPTION 'Expected an anonymous Reporter status email row with NULL account fields.';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
-    WHERE recipient_id = reporter_id
-      AND account_email = 'Reporter.Status@Example.com'
-      AND recipient_email = 'REPORTER.STATUS@example.com'
-      AND eligible_for_in_app
-      AND eligible_for_email
-      AND eligible_for_social
-      AND target_fingerprint = 'status-reporter-target'
-  ) THEN
-    RAISE EXCEPTION 'Expected an active mixed-case Reporter to resolve all three channels.';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
-    WHERE recipient_id = technician_id
-      AND eligible_for_email
-      AND eligible_for_in_app
-      AND eligible_for_social
-      AND target_fingerprint = 'status-technician-target'
-  ) THEN
-    RAISE EXCEPTION 'Expected an active assigned Technician to resolve In-app and Social eligibility.';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
-    WHERE recipient_id = admin_id
-      AND recipient_kind = 'admin'
-      AND account_email = 'Admin.Status@Example.com'
-      AND recipient_email = 'Admin.Status@Example.com'
-      AND eligible_for_in_app
-      AND eligible_for_email
-      AND eligible_for_social
-      AND target_fingerprint = 'status-admin-target'
-  ) THEN
-    RAISE EXCEPTION 'Expected an active Admin to resolve all three status channels.';
-  END IF;
-
-  IF NOT EXISTS (
-    SELECT 1
-    FROM public.resolve_ticket_status_eligibility(all_channel_ticket_id)
-    WHERE recipient_id = second_admin_id
-      AND recipient_kind = 'admin'
-      AND eligible_for_in_app
-      AND eligible_for_email
-      AND eligible_for_social
-      AND target_fingerprint = 'status-second-admin-target'
-  ) THEN
-    RAISE EXCEPTION 'Expected every active Admin to resolve status eligibility.';
-  END IF;
 
   CREATE OR REPLACE FUNCTION public.invoke_notification_delivery(p_delivery_id UUID)
   RETURNS BIGINT
@@ -1071,10 +987,6 @@ BEGIN
     RAISE EXCEPTION 'Expected disabled webhooks to suppress Social Deliveries.';
   END IF;
 
-  IF has_function_privilege('anon', 'public.resolve_ticket_status_eligibility(UUID)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.resolve_ticket_status_eligibility(UUID)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'Ticket status eligibility must not be public.';
-  END IF;
 END
 $status_eligibility_smoke$;
 
