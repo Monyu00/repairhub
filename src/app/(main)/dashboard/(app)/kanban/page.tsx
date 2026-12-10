@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { fetchTechnicianQueue } from "@/app/(main)/dashboard/(app)/tickets/_actions/queue-actions";
 import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/server/auth/session";
 import { queryTickets } from "@/server/tickets/query";
+import { getTechnicianQueueTickets } from "@/server/tickets/read";
 
 import { KanbanBoard } from "./_components/kanban-board";
 
@@ -25,8 +25,14 @@ export default async function Page() {
 
   const supabase = session.supabase ?? (await createClient());
 
-  const [queue, assignedTickets] = await Promise.all([
-    fetchTechnicianQueue(),
+  const initialQueue = await Promise.all([
+    getTechnicianQueueTickets(supabase, {
+      viewerContext: {
+        role: session.role,
+        userId: session.userId,
+        email: session.email,
+      },
+    }),
     queryTickets(supabase, {
       status: ["in_progress", "completed"],
       assignedTo: session.userId,
@@ -37,7 +43,16 @@ export default async function Page() {
         email: session.email,
       },
     }),
-  ]);
+  ])
+    .then(([queue, assignedTickets]) => ({
+      tickets: [...queue.tickets, ...assignedTickets.tickets],
+      technicianCategoryIds: queue.technicianCategoryIds,
+      queueError: false,
+    }))
+    .catch((error) => {
+      console.error("Kanban initial queue failed:", error);
+      return { tickets: [], technicianCategoryIds: [], queueError: true };
+    });
 
   return (
     <div className="space-y-6">
@@ -46,13 +61,7 @@ export default async function Page() {
         <p className="text-muted-foreground text-sm">檢視待處理案件與您承接的維修進度</p>
       </div>
 
-      <KanbanBoard
-        initialTickets={queue.success ? [...queue.tickets, ...assignedTickets.tickets] : assignedTickets.tickets}
-        initialSubscribedCategoryIds={queue.success ? queue.subscribedCategoryIds : []}
-        initialQueueError={!queue.success}
-        userId={session.userId}
-        canViewReporter={true}
-      />
+      <KanbanBoard initialQueue={initialQueue} userId={session.userId} canViewReporter={true} />
     </div>
   );
 }

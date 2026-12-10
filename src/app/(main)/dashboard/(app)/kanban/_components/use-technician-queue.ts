@@ -7,27 +7,27 @@ import type { TicketRecord } from "@/server/tickets/query";
 
 import {
   claimQueueTicket,
-  completeQueueTicket,
+  completeTicket as completeTicketState,
   mergeEligibleQueueTicket,
   type QueueRealtimeEvent,
+  rollbackClaimQueueTicket,
 } from "./technician-queue-state";
 
-interface UseTechnicianQueueOptions {
-  initialTickets: TicketRecord[];
-  userId: string;
-  initialSubscribedCategoryIds?: string[];
-  initialQueueError?: boolean;
+export interface InitialTechnicianQueueInput {
+  tickets: TicketRecord[];
+  technicianCategoryIds: string[];
+  queueError?: boolean;
 }
 
-export function useTechnicianQueue({
-  initialTickets,
-  userId,
-  initialSubscribedCategoryIds = [],
-  initialQueueError = false,
-}: UseTechnicianQueueOptions) {
-  const [tickets, setTickets] = useState<TicketRecord[]>(initialTickets);
-  const [subscribedCategoryIds] = useState<string[]>(initialSubscribedCategoryIds);
-  const [queueError] = useState(initialQueueError);
+interface UseTechnicianQueueOptions {
+  initialQueue: InitialTechnicianQueueInput;
+  userId: string;
+}
+
+export function useTechnicianQueue({ initialQueue, userId }: UseTechnicianQueueOptions) {
+  const [tickets, setTickets] = useState<TicketRecord[]>(initialQueue.tickets);
+  const [technicianCategoryIds] = useState<string[]>(initialQueue.technicianCategoryIds);
+  const [queueError] = useState(Boolean(initialQueue.queueError));
   const supabase = createClient();
 
   const applyTicketChange = useCallback(async (ticketId: string, event: QueueRealtimeEvent) => {
@@ -41,7 +41,7 @@ export function useTechnicianQueue({
   }, []);
 
   useEffect(() => {
-    if (subscribedCategoryIds.length === 0) return;
+    if (technicianCategoryIds.length === 0) return;
 
     const channelName = `technician-kanban-pending-${userId}`;
     const channel = supabase.channel(channelName);
@@ -77,19 +77,20 @@ export function useTechnicianQueue({
     return () => {
       void supabase.removeChannel(channel);
     };
-  }, [applyTicketChange, userId, subscribedCategoryIds, supabase]);
+  }, [applyTicketChange, userId, technicianCategoryIds, supabase]);
 
   const confirmClaim = useCallback(async (ticket: TicketRecord) => {
+    setTickets((prev) => claimQueueTicket(prev, ticket));
     const result = await claimTicket(ticket.id);
-    if (result.success) {
-      setTickets((prev) => claimQueueTicket(prev, ticket));
+    if (!result.success) {
+      setTickets((prev) => rollbackClaimQueueTicket(prev, ticket));
     }
     return result;
   }, []);
 
-  const complete = useCallback((ticketId: string) => {
-    setTickets((prev) => completeQueueTicket(prev, ticketId));
+  const completeTicket = useCallback((ticketId: string) => {
+    setTickets((prev) => completeTicketState(prev, ticketId));
   }, []);
 
-  return { tickets, subscribedCategoryIds, queueError, confirmClaim, complete };
+  return { tickets, technicianCategoryIds, queueError, confirmClaim, completeTicket };
 }
