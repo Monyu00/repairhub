@@ -14,10 +14,10 @@ const forbiddenPatterns = [
   /public\.notification_preference_enabled\s*\(\s*(?:'|NULL)/,
 ];
 
-const messages = readdirSync(sqlTestsDirectory, { recursive: true })
+const messages = readdirSync(sqlTestsDirectory, { encoding: "utf8", recursive: true })
   .filter((entry) => entry.endsWith(".sql") && !entry.includes("notify_dispatch_contract_smoke.sql"))
   .flatMap((fileName) => {
-    const sql = readFileSync(join(sqlTestsDirectory, fileName), "utf8");
+    const sql: string = readFileSync(join(sqlTestsDirectory, fileName), "utf8");
     return forbiddenPatterns.filter((pattern) => pattern.test(sql)).map((pattern) => `${fileName}: ${pattern.source}`);
   });
 
