@@ -29,6 +29,7 @@ DECLARE
   event_at TIMESTAMPTZ := '2026-12-10 08:00:00+00'::timestamptz;
   row_count INTEGER;
   duplicate_count INTEGER;
+  timestamp_probe_failed BOOLEAN;
 BEGIN
   INSERT INTO public.buildings (id, name, code)
   VALUES (building_id, 'Dispatch Module Building', 'DMB-' || left(building_id::text, 8));
@@ -158,6 +159,39 @@ BEGIN
     (disabled_webhook_ticket_id, 'pending', technician_id, category_id, space_id, 'Dispatch webhook fixture', 'Dispatch.Reporter@Example.com'),
     (dual_role_ticket_id, 'pending', technician_id, category_id, space_id, 'Dispatch dual-role fixture', 'Dispatch.Technician@Example.com');
 
+  BEGIN
+    PERFORM public.notify_ticket_event(status_ticket_id, 'in_progress', NULL);
+    RAISE EXCEPTION 'Expected a missing timestamp to fail.';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'Event timestamp is required for notification event type: in_progress' THEN
+      RAISE;
+    END IF;
+  END;
+
+  timestamp_probe_failed := FALSE;
+  BEGIN
+    EXECUTE format(
+      'SELECT public.notify_ticket_event(%L, %L, %L)',
+      status_ticket_id,
+      'in_progress',
+      'not-a-timestamp'
+    );
+  EXCEPTION WHEN OTHERS THEN
+    timestamp_probe_failed := TRUE;
+  END;
+
+  IF NOT timestamp_probe_failed THEN
+    RAISE EXCEPTION 'Expected an invalid timestamp to fail.';
+  END IF;
+
+  SELECT count(*) INTO row_count
+  FROM public.notifications
+  WHERE ticket_id = status_ticket_id;
+
+  IF row_count <> 0 THEN
+    RAISE EXCEPTION 'An invalid or missing timestamp must not create In-app state, found % rows.', row_count;
+  END IF;
+
   PERFORM public.notify_ticket_event(status_ticket_id, 'in_progress', event_at);
 
   SELECT count(*) INTO row_count
@@ -190,13 +224,17 @@ BEGIN
     RAISE EXCEPTION 'Expected three Social status rows, found %.', row_count;
   END IF;
 
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub', self_claim_technician_id::text)::text,
+    TRUE
+  );
   PERFORM public.notify_ticket_event(
     self_claim_ticket_id,
     'in_progress',
-    event_at + interval '1 minute',
-    self_claim_technician_id,
-    true
+    event_at + interval '1 minute'
   );
+  PERFORM set_config('request.jwt.claims', NULL, TRUE);
 
   IF NOT EXISTS (
     SELECT 1
@@ -208,20 +246,17 @@ BEGIN
     RAISE EXCEPTION 'A self-claim must keep the self-claimed Technician status notification.';
   END IF;
 
+  PERFORM set_config(
+    'request.jwt.claims',
+    json_build_object('sub', admin_id::text)::text,
+    TRUE
+  );
   PERFORM public.notify_ticket_event(
     assignment_ticket_id,
     'assigned',
-    event_at + interval '2 minutes',
-    admin_id,
-    true
+    event_at + interval '2 minutes'
   );
-  PERFORM public.notify_ticket_event(
-    assignment_ticket_id,
-    'in_progress',
-    event_at + interval '2 minutes',
-    admin_id,
-    true
-  );
+  PERFORM set_config('request.jwt.claims', NULL, TRUE);
 
   IF EXISTS (
     SELECT 1
@@ -253,8 +288,8 @@ BEGIN
     RAISE EXCEPTION 'An Admin assignment must still dispatch status to Reporter and Admin, found %.', row_count;
   END IF;
 
-  PERFORM public.notify_ticket_event(new_ticket_id, 'new_ticket', NULL, NULL);
-  PERFORM public.notify_ticket_event(new_ticket_id, 'new_ticket', NULL, NULL);
+  PERFORM public.notify_ticket_event(new_ticket_id, 'new_ticket', NULL);
+  PERFORM public.notify_ticket_event(new_ticket_id, 'new_ticket', NULL);
 
   SELECT count(*) INTO row_count
   FROM public.notifications
@@ -390,6 +425,15 @@ BEGIN
     RAISE EXCEPTION 'A missing nested preference item must be disabled, found % rows.', row_count;
   END IF;
 
+  SELECT count(*) INTO row_count
+  FROM public.notifications
+  WHERE ticket_id = missing_ticket_id
+    AND recipient_id = missing_admin_id;
+
+  IF row_count <> 0 THEN
+    RAISE EXCEPTION 'A missing nested preference item must not create In-app state, found % rows.', row_count;
+  END IF;
+
   UPDATE public.profiles SET is_active = true WHERE id = legacy_admin_id;
   PERFORM public.notify_ticket_event(legacy_status_ticket_id, 'closed', event_at + interval '13 minutes');
 
@@ -400,6 +444,15 @@ BEGIN
 
   IF row_count <> 2 THEN
     RAISE EXCEPTION 'A legacy flat status key must enable Email and Social, found % rows.', row_count;
+  END IF;
+
+  SELECT count(*) INTO row_count
+  FROM public.notifications
+  WHERE ticket_id = legacy_status_ticket_id
+    AND recipient_id = legacy_admin_id;
+
+  IF row_count <> 1 THEN
+    RAISE EXCEPTION 'A legacy flat status key must enable the matching In-app channel, found % rows.', row_count;
   END IF;
 
   PERFORM public.notify_ticket_event(legacy_new_ticket_id, 'new_ticket', NULL);

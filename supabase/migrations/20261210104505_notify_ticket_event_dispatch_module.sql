@@ -1,4 +1,35 @@
-CREATE OR REPLACE FUNCTION public.notify_ticket_event(
+CREATE OR REPLACE FUNCTION public.notify_ticket_preference_item(
+  p_recipient_role TEXT,
+  p_event_type TEXT
+)
+RETURNS TEXT
+LANGUAGE SQL
+IMMUTABLE
+SET search_path = ''
+AS $$
+  SELECT CASE p_recipient_role
+    WHEN 'reporter'::TEXT THEN 'own_ticket_status'::TEXT
+    WHEN 'technician'::TEXT THEN
+      CASE p_event_type
+        WHEN 'new_ticket'::TEXT THEN 'subscribed_new_ticket'::TEXT
+        ELSE 'assigned_ticket_status'::TEXT
+      END
+    ELSE
+      CASE p_event_type
+        WHEN 'new_ticket'::TEXT THEN 'all_ticket_status'::TEXT
+        WHEN 'ticket_overdue'::TEXT THEN 'overdue'::TEXT
+        WHEN 'ticket_sla_extended'::TEXT THEN 'sla_extended'::TEXT
+        ELSE 'all_ticket_status'::TEXT
+      END
+  END
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.notify_ticket_preference_item(TEXT, TEXT)
+  FROM PUBLIC;
+REVOKE EXECUTE ON FUNCTION public.notify_ticket_preference_item(TEXT, TEXT)
+  FROM anon, authenticated, service_role;
+
+CREATE FUNCTION public.notify_ticket_event_internal(
   p_ticket_id UUID,
   p_event_type TEXT,
   p_event_at TIMESTAMPTZ DEFAULT NULL,
@@ -15,7 +46,6 @@ DECLARE
   v_assignment_changed BOOLEAN;
   v_event_key TEXT;
   v_recipient RECORD;
-  v_target_fingerprints TEXT[] := ARRAY[]::TEXT[];
 BEGIN
   IF p_event_type NOT IN (
     'new_ticket', 'report_submitted', 'assigned', 'pending',
@@ -61,20 +91,14 @@ BEGIN
         candidate.user_role::TEXT AS recipient_role,
         candidate.account_email,
         candidate.account_email AS recipient_email,
-        CASE candidate.user_role
-          WHEN 'technician'::public.user_role THEN 'subscribed_new_ticket'
-          ELSE 'all_ticket_status'
-        END AS preference_item,
+        public.notify_ticket_preference_item(candidate.user_role::TEXT, 'new_ticket') AS preference_item,
         'new_ticket'::TEXT AS emit_event_type,
         candidate.account_not_actor
           AND candidate.account_not_reporter
           AND candidate.account_email <> ''
           AND public.notification_preference_enabled(
             candidate.account_email, candidate.user_role::TEXT,
-            CASE candidate.user_role
-              WHEN 'technician'::public.user_role THEN 'subscribed_new_ticket'
-              ELSE 'all_ticket_status'
-            END,
+            public.notify_ticket_preference_item(candidate.user_role::TEXT, 'new_ticket'),
             'in_app'
           ) AS emit_in_app,
         candidate.account_not_actor
@@ -82,10 +106,7 @@ BEGIN
           AND candidate.account_email <> ''
           AND public.notification_preference_enabled(
             candidate.account_email, candidate.user_role::TEXT,
-            CASE candidate.user_role
-              WHEN 'technician'::public.user_role THEN 'subscribed_new_ticket'
-              ELSE 'all_ticket_status'
-            END,
+            public.notify_ticket_preference_item(candidate.user_role::TEXT, 'new_ticket'),
             'email'
           ) AS emit_email,
         candidate.account_not_actor
@@ -105,10 +126,7 @@ BEGIN
             WHEN public.notification_preference_enabled(
               auth_user.email,
               profile.user_role::TEXT,
-              CASE profile.user_role
-                WHEN 'technician'::public.user_role THEN 'subscribed_new_ticket'
-                ELSE 'all_ticket_status'
-              END,
+              public.notify_ticket_preference_item(profile.user_role::TEXT, 'new_ticket'),
               'discord'
             )
             THEN webhook.target_fingerprint
@@ -139,12 +157,15 @@ BEGIN
         'reporter'::TEXT,
         reporter.account_email,
         btrim(ticket.reporter_email),
-        'own_ticket_status'::TEXT,
+        public.notify_ticket_preference_item('reporter', 'report_submitted') AS preference_item,
         'report_submitted'::TEXT,
         FALSE,
         btrim(ticket.reporter_email) <> ''
           AND public.notification_preference_enabled(
-            ticket.reporter_email, 'reporter', 'own_ticket_status', 'email'
+            ticket.reporter_email,
+            'reporter',
+            public.notify_ticket_preference_item('reporter', 'report_submitted'),
+            'email'
           ),
         reporter.social_target IS NOT NULL,
         reporter.social_target
@@ -156,7 +177,10 @@ BEGIN
           CASE
             WHEN webhook.enabled IS TRUE
               AND public.notification_preference_enabled(
-                auth_user.email, 'reporter', 'own_ticket_status', 'discord'
+                auth_user.email,
+                'reporter',
+                public.notify_ticket_preference_item('reporter', 'report_submitted'),
+                'discord'
               )
             THEN webhook.target_fingerprint
           END AS social_target
@@ -178,17 +202,23 @@ BEGIN
         'technician'::TEXT,
         assigned.account_email,
         assigned.account_email,
-        'assigned_ticket_status'::TEXT,
+        public.notify_ticket_preference_item('technician', p_event_type) AS preference_item,
         p_event_type,
         v_actor_id IS DISTINCT FROM assigned.account_id
           AND assigned.account_email <> ''
           AND public.notification_preference_enabled(
-            assigned.account_email, 'technician', 'assigned_ticket_status', 'in_app'
+            assigned.account_email,
+            'technician',
+            public.notify_ticket_preference_item('technician', p_event_type),
+            'in_app'
           ),
         v_actor_id IS DISTINCT FROM assigned.account_id
           AND assigned.account_email <> ''
           AND public.notification_preference_enabled(
-            assigned.account_email, 'technician', 'assigned_ticket_status', 'email'
+            assigned.account_email,
+            'technician',
+            public.notify_ticket_preference_item('technician', p_event_type),
+            'email'
           ),
         v_actor_id IS DISTINCT FROM assigned.account_id
           AND assigned.social_target IS NOT NULL,
@@ -200,7 +230,10 @@ BEGIN
           auth_user.email AS account_email,
           CASE
             WHEN public.notification_preference_enabled(
-              auth_user.email, 'technician', 'assigned_ticket_status', 'discord'
+              auth_user.email,
+              'technician',
+              public.notify_ticket_preference_item('technician', p_event_type),
+              'discord'
             )
             THEN webhook.target_fingerprint
           END AS social_target
@@ -220,50 +253,48 @@ BEGIN
 
       SELECT
         status_recipient.recipient_id,
-        status_recipient.recipient_kind,
+        status_recipient.recipient_role,
         status_recipient.account_email,
         status_recipient.recipient_email,
         status_recipient.preference_item,
         p_event_type,
         status_recipient.emit_in_app
-          AND NOT (
-            status_recipient.recipient_kind = 'technician'
-            AND v_assignment_changed
-            AND v_actor_id IS DISTINCT FROM status_recipient.recipient_id
-          ),
+          AND NOT status_recipient.technician_suppressed,
         status_recipient.emit_email
-          AND NOT (
-            status_recipient.recipient_kind = 'technician'
-            AND v_assignment_changed
-            AND v_actor_id IS DISTINCT FROM status_recipient.recipient_id
-          ),
+          AND NOT status_recipient.technician_suppressed,
         status_recipient.emit_social
-          AND NOT (
-            status_recipient.recipient_kind = 'technician'
-            AND v_assignment_changed
-            AND v_actor_id IS DISTINCT FROM status_recipient.recipient_id
-          ),
+          AND NOT status_recipient.technician_suppressed,
         status_recipient.target_fingerprint
       FROM (
         SELECT
           reporter_profile.id AS recipient_id,
-          'reporter'::TEXT AS recipient_kind,
+          'reporter'::TEXT AS recipient_role,
           reporter_profile.email AS account_email,
           btrim(ticket.reporter_email) AS recipient_email,
-          'own_ticket_status'::TEXT AS preference_item,
+          public.notify_ticket_preference_item('reporter', p_event_type) AS preference_item,
+          FALSE AS technician_suppressed,
           reporter_profile.id IS NOT NULL
             AND btrim(reporter_profile.email) <> ''
             AND public.notification_preference_enabled(
-              ticket.reporter_email, 'reporter', 'own_ticket_status', 'in_app'
+              ticket.reporter_email,
+              'reporter',
+              public.notify_ticket_preference_item('reporter', p_event_type),
+              'in_app'
             ) AS emit_in_app,
           btrim(ticket.reporter_email) <> ''
             AND public.notification_preference_enabled(
-              ticket.reporter_email, 'reporter', 'own_ticket_status', 'email'
+              ticket.reporter_email,
+              'reporter',
+              public.notify_ticket_preference_item('reporter', p_event_type),
+              'email'
             ) AS emit_email,
           reporter_profile.id IS NOT NULL
             AND reporter_webhook.target_fingerprint IS NOT NULL
             AND public.notification_preference_enabled(
-              ticket.reporter_email, 'reporter', 'own_ticket_status', 'discord'
+              ticket.reporter_email,
+              'reporter',
+              public.notify_ticket_preference_item('reporter', p_event_type),
+              'discord'
             ) AS emit_social,
           CASE
             WHEN reporter_profile.id IS NOT NULL THEN reporter_webhook.target_fingerprint
@@ -288,19 +319,30 @@ BEGIN
           'technician'::TEXT,
           assigned_auth_user.email,
           assigned_auth_user.email,
-          'assigned_ticket_status'::TEXT,
+          public.notify_ticket_preference_item('technician', p_event_type) AS preference_item,
+          v_assignment_changed
+            AND v_actor_id IS DISTINCT FROM assigned_profile.id AS technician_suppressed,
           TRUE,
           btrim(assigned_auth_user.email) <> ''
             AND public.notification_preference_enabled(
-              assigned_auth_user.email, 'technician', 'assigned_ticket_status', 'in_app'
+              assigned_auth_user.email,
+              'technician',
+              public.notify_ticket_preference_item('technician', p_event_type),
+              'in_app'
             ),
           btrim(assigned_auth_user.email) <> ''
             AND public.notification_preference_enabled(
-              assigned_auth_user.email, 'technician', 'assigned_ticket_status', 'email'
+              assigned_auth_user.email,
+              'technician',
+              public.notify_ticket_preference_item('technician', p_event_type),
+              'email'
             ),
           assigned_webhook.target_fingerprint IS NOT NULL
             AND public.notification_preference_enabled(
-              assigned_auth_user.email, 'technician', 'assigned_ticket_status', 'discord'
+              assigned_auth_user.email,
+              'technician',
+              public.notify_ticket_preference_item('technician', p_event_type),
+              'discord'
             ),
           assigned_webhook.target_fingerprint
         FROM public.tickets AS ticket
@@ -321,42 +363,26 @@ BEGIN
           'admin'::TEXT,
           admin.email,
           admin.email,
-          CASE p_event_type
-            WHEN 'ticket_overdue'::TEXT THEN 'overdue'
-            WHEN 'ticket_sla_extended'::TEXT THEN 'sla_extended'
-            ELSE 'all_ticket_status'
-          END,
+          public.notify_ticket_preference_item('admin', p_event_type) AS preference_item,
           btrim(admin.email) <> ''
             AND public.notification_preference_enabled(
               admin.email,
               'admin',
-              CASE p_event_type
-                WHEN 'ticket_overdue'::TEXT THEN 'overdue'
-                WHEN 'ticket_sla_extended'::TEXT THEN 'sla_extended'
-                ELSE 'all_ticket_status'
-              END,
+              public.notify_ticket_preference_item('admin', p_event_type),
               'in_app'
             ),
           btrim(admin.email) <> ''
             AND public.notification_preference_enabled(
               admin.email,
               'admin',
-              CASE p_event_type
-                WHEN 'ticket_overdue'::TEXT THEN 'overdue'
-                WHEN 'ticket_sla_extended'::TEXT THEN 'sla_extended'
-                ELSE 'all_ticket_status'
-              END,
+              public.notify_ticket_preference_item('admin', p_event_type),
               'email'
             ),
           admin.target_fingerprint IS NOT NULL
             AND public.notification_preference_enabled(
               admin.email,
               'admin',
-              CASE p_event_type
-                WHEN 'ticket_overdue'::TEXT THEN 'overdue'
-                WHEN 'ticket_sla_extended'::TEXT THEN 'sla_extended'
-                ELSE 'all_ticket_status'
-              END,
+              public.notify_ticket_preference_item('admin', p_event_type),
               'discord'
             ),
           admin.target_fingerprint
@@ -377,8 +403,8 @@ BEGIN
           ON TRUE
         WHERE ticket.id = p_ticket_id
       ) AS status_recipient(
-        recipient_id, recipient_kind, account_email, recipient_email,
-        preference_item, emit_in_app, emit_email, emit_social, target_fingerprint
+        recipient_id, recipient_role, account_email, recipient_email,
+        preference_item, technician_suppressed, emit_in_app, emit_email, emit_social, target_fingerprint
       )
       WHERE p_event_type IN (
         'pending', 'in_progress', 'completed', 'closed', 'cancelled',
@@ -386,7 +412,7 @@ BEGIN
       )
       AND NOT (
         p_event_type IN ('ticket_overdue', 'ticket_sla_extended')
-        AND status_recipient.recipient_kind <> 'admin'
+        AND status_recipient.recipient_role <> 'admin'
       )
     ) AS notification_catalog
   LOOP
@@ -427,15 +453,12 @@ BEGIN
           'email',
           NULL,
           v_recipient.recipient_role,
-          v_recipient.preference_item
+          v_event_key
         );
       END IF;
 
       IF v_recipient.emit_social
-        AND v_recipient.target_fingerprint IS NOT NULL
-        AND NOT (v_recipient.target_fingerprint = ANY (v_target_fingerprints)) THEN
-        v_target_fingerprints := v_target_fingerprints || v_recipient.target_fingerprint;
-
+        AND v_recipient.target_fingerprint IS NOT NULL THEN
         PERFORM public.enqueue_notification_delivery(
           p_ticket_id,
           v_recipient.emit_event_type,
@@ -444,7 +467,7 @@ BEGIN
           'social',
           v_recipient.target_fingerprint,
           v_recipient.recipient_role,
-          v_recipient.preference_item
+          v_event_key
         );
       END IF;
     EXCEPTION WHEN others THEN
@@ -457,15 +480,33 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.notify_ticket_event(
+CREATE FUNCTION public.notify_ticket_event(
+  p_ticket_id UUID,
+  p_event_type TEXT,
+  p_event_at TIMESTAMPTZ
+)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
+BEGIN
+  PERFORM public.notify_ticket_event_internal(
+    p_ticket_id,
+    p_event_type,
+    p_event_at,
+    auth.uid(),
+    FALSE
+  );
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.notify_ticket_event_internal(
   UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN
 ) FROM PUBLIC;
-REVOKE EXECUTE ON FUNCTION public.notify_ticket_event(
+REVOKE EXECUTE ON FUNCTION public.notify_ticket_event_internal(
   UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN
-) FROM anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.notify_ticket_event(
-  UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN
-) TO service_role;
+) FROM anon, authenticated, service_role;
 
 CREATE OR REPLACE FUNCTION public.enqueue_ticket_ready_notification()
 RETURNS TRIGGER
@@ -483,13 +524,13 @@ BEGIN
   actor_id := auth.uid();
 
   BEGIN
-    PERFORM public.notify_ticket_event(NEW.id, 'new_ticket', NULL, actor_id);
+    PERFORM public.notify_ticket_event_internal(NEW.id, 'new_ticket', NULL, actor_id, FALSE);
   EXCEPTION WHEN others THEN
     RAISE WARNING 'New-ticket notification could not be dispatched for ticket %: %', NEW.id, SQLERRM;
   END;
 
   BEGIN
-    PERFORM public.notify_ticket_event(NEW.id, 'report_submitted', NULL, actor_id);
+    PERFORM public.notify_ticket_event_internal(NEW.id, 'report_submitted', NULL, actor_id, FALSE);
   EXCEPTION WHEN others THEN
     RAISE WARNING 'Submission Confirmation could not be dispatched for ticket %: %', NEW.id, SQLERRM;
   END;
@@ -541,7 +582,7 @@ BEGIN
       END IF;
     END IF;
 
-    PERFORM public.notify_ticket_event(eligible.id, 'ticket_overdue', boundary);
+    PERFORM public.notify_ticket_event_internal(eligible.id, 'ticket_overdue', boundary, NULL, FALSE);
   END LOOP;
 END;
 $$;
@@ -550,6 +591,8 @@ REVOKE EXECUTE ON FUNCTION public.notify_overdue_tickets() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION public.notify_overdue_tickets() FROM anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.notify_overdue_tickets() TO service_role;
 
+-- PostgreSQL replaces whole function bodies, so the SLA function is fully
+-- rewritten only to route its successful extension update through dispatch.
 CREATE OR REPLACE FUNCTION public.set_ticket_sla_extension(
   p_ticket_id UUID,
   p_deadline DATE,
@@ -666,7 +709,7 @@ BEGIN
   );
 
   IF NOT p_clear THEN
-    PERFORM public.notify_ticket_event(p_ticket_id, 'ticket_sla_extended', v_event_at, v_actor);
+    PERFORM public.notify_ticket_event_internal(p_ticket_id, 'ticket_sla_extended', v_event_at, v_actor, FALSE);
   END IF;
 END;
 $$;

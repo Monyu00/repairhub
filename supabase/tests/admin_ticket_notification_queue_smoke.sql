@@ -248,10 +248,16 @@ BEGIN
     RAISE EXCEPTION 'Expected the inactive Admin to have no Social Delivery, found %.', delivery_count;
   END IF;
 
-  IF NOT has_function_privilege('service_role', 'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN)', 'EXECUTE')
-    OR has_function_privilege('anon', 'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'Ticket notification dispatch must be service-role-only.';
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS role_name(role_name)
+    WHERE has_function_privilege(
+      role_name.role_name,
+      'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ)',
+      'EXECUTE'
+    )
+  ) THEN
+    RAISE EXCEPTION 'Ticket notification dispatch must be SQL-internal.';
   END IF;
 
   DO $unsupported$

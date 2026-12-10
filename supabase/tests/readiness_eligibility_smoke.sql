@@ -367,12 +367,12 @@ BEGIN
 
   IF has_function_privilege(
     'anon',
-    'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN)',
+    'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ)',
     'EXECUTE'
   )
     OR has_function_privilege(
       'authenticated',
-      'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ, UUID, BOOLEAN)',
+      'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ)',
       'EXECUTE'
     ) THEN
     RAISE EXCEPTION 'Notification dispatch must not be public.';

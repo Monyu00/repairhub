@@ -19,6 +19,23 @@ BEGIN
     RAISE EXCEPTION 'The admin ticket notification helper must be deleted.';
   END IF;
 
+  IF to_regprocedure('public.notify_ticket_event(uuid, text, timestamptz)') IS NULL
+    OR to_regprocedure('public.notify_ticket_event(uuid, text, timestamptz, uuid, boolean)') IS NOT NULL THEN
+    RAISE EXCEPTION 'Ticket event dispatch must accept ticket ID, event type, and timestamp only.';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS role_name(role_name)
+    WHERE has_function_privilege(
+      role_name.role_name,
+      'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ)',
+      'EXECUTE'
+    )
+  ) THEN
+    RAISE EXCEPTION 'Ticket event dispatch must be SQL-internal.';
+  END IF;
+
   IF EXISTS (
     SELECT 1
     FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS role_name(role_name)

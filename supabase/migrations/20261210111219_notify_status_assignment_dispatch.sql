@@ -27,7 +27,7 @@ BEGIN
 
   IF event_type IS NOT NULL THEN
     BEGIN
-      PERFORM public.notify_ticket_event(
+      PERFORM public.notify_ticket_event_internal(
         NEW.id,
         event_type,
         NEW.updated_at,
@@ -54,7 +54,7 @@ BEGIN
     AND NEW.assigned_to IS NOT NULL
     AND auth.uid() <> NEW.assigned_to THEN
     BEGIN
-      PERFORM public.notify_ticket_event(
+      PERFORM public.notify_ticket_event_internal(
         NEW.id,
         'assigned',
         NEW.updated_at,

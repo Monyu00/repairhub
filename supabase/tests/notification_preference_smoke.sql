@@ -185,15 +185,31 @@ BEGIN
     status_ticket_gated_id,
     'completed',
     'pref-reporter-disabled@example.com',
-    now()
+    now(),
+    'email',
+    NULL,
+    'reporter',
+    format('ticket:%s:completed', status_ticket_gated_id)
   );
 
   PERFORM public.enqueue_notification_delivery(
     status_ticket_gated_id,
     'closed',
     'pref-reporter-disabled@example.com',
-    now()
+    now(),
+    'email',
+    NULL,
+    'reporter',
+    format('ticket:%s:closed', status_ticket_gated_id)
   );
+
+  SELECT count(*) INTO delivery_count
+  FROM public.notification_log
+  WHERE ticket_id = status_ticket_gated_id;
+
+  IF delivery_count <> 2 THEN
+    RAISE EXCEPTION 'b. Dispatch-owned eligibility must pass disabled preference items to transport, found %.', delivery_count;
+  END IF;
 
   IF EXISTS (
     SELECT 1
@@ -224,7 +240,11 @@ BEGIN
       status_ticket_gated_id,
       'unsupported_event',
       'pref-reporter-disabled@example.com',
-      now()
+      now(),
+      'email',
+      NULL,
+      'reporter',
+      'ticket:unsupported'
     );
   EXCEPTION WHEN others THEN
     IF SQLERRM LIKE 'Unsupported notification event type%' THEN
@@ -245,8 +265,8 @@ BEGIN
       ('anon', 'public.notification_preference_enabled(TEXT, TEXT, TEXT, TEXT)'),
       ('authenticated', 'public.notification_preference_enabled(TEXT, TEXT, TEXT, TEXT)'),
       ('service_role', 'public.notification_preference_enabled(TEXT, TEXT, TEXT, TEXT)'),
-      ('anon', 'public.enqueue_notification_delivery(UUID, TEXT, TEXT, TIMESTAMPTZ)'),
-      ('authenticated', 'public.enqueue_notification_delivery(UUID, TEXT, TEXT, TIMESTAMPTZ)'),
+      ('anon', 'public.enqueue_notification_delivery(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT, TEXT, TEXT)'),
+      ('authenticated', 'public.enqueue_notification_delivery(UUID, TEXT, TEXT, TIMESTAMPTZ, TEXT, TEXT, TEXT, TEXT)'),
       ('anon', 'public.enqueue_ticket_status_notification()'),
       ('authenticated', 'public.enqueue_ticket_status_notification()'),
       ('anon', 'public.enqueue_ticket_ready_notification()'),
