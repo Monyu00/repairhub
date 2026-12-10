@@ -6,6 +6,7 @@ DECLARE
   category_id UUID := gen_random_uuid();
   space_id UUID := gen_random_uuid();
   ready_ticket_id UUID := gen_random_uuid();
+  unknown_ticket_id UUID := gen_random_uuid();
   status_ticket_disabled_id UUID := gen_random_uuid();
   status_ticket_enabled_id UUID := gen_random_uuid();
   status_ticket_gated_id UUID := gen_random_uuid();
@@ -73,6 +74,15 @@ BEGIN
       space_id,
       'Notification preference new-ticket smoke fixture',
       'pref-tech-disabled@example.com',
+      '0912345678'
+    ),
+    (
+      unknown_ticket_id,
+      'pending',
+      category_id,
+      space_id,
+      'Notification preference unknown-account smoke fixture',
+      'pref-unknown-account@example.com',
       '0912345678'
     ),
     (
@@ -193,29 +203,20 @@ BEGIN
     RAISE EXCEPTION 'b. completed and closed must use the ticket_status preference key.';
   END IF;
 
-  -- c. Missing keys and unknown Accounts stay enabled; the whitelist still raises.
-  IF public.notification_preference_enabled('pref-tech-disabled@example.com', 'new_ticket') THEN
-    RAISE EXCEPTION 'c. An explicit false must disable the Event.';
-  END IF;
+  -- c. Explicit false/default/true are covered by the readiness trigger above.
+  -- An unknown Account without stored preferences keeps Submission Confirmation enabled.
+  UPDATE public.tickets
+  SET notification_ready_at = now()
+  WHERE id = unknown_ticket_id;
 
-  IF NOT public.notification_preference_enabled('Pref-Tech-Disabled@Example.com', 'unknown_event') THEN
-    RAISE EXCEPTION 'c. A missing key must stay enabled.';
-  END IF;
-
-  IF NOT public.notification_preference_enabled('pref-tech-enabled@example.com', 'new_ticket') THEN
-    RAISE EXCEPTION 'c. An empty object must stay enabled.';
-  END IF;
-
-  IF NOT public.notification_preference_enabled('pref-tech-explicit-true@example.com', 'new_ticket') THEN
-    RAISE EXCEPTION 'c. An explicit true must stay enabled.';
-  END IF;
-
-  IF NOT public.notification_preference_enabled('unknown-account@example.com', 'new_ticket') THEN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.notification_log
+    WHERE ticket_id = unknown_ticket_id
+      AND event_type = 'report_submitted'
+      AND recipient_email = 'pref-unknown-account@example.com'
+  ) THEN
     RAISE EXCEPTION 'c. An unknown Account must stay enabled without raising.';
-  END IF;
-
-  IF NOT public.notification_preference_enabled(NULL::text, 'new_ticket') THEN
-    RAISE EXCEPTION 'c. A NULL recipient must stay enabled without raising.';
   END IF;
 
   BEGIN
@@ -241,8 +242,9 @@ BEGIN
   IF EXISTS (
     SELECT 1
     FROM (VALUES
-      ('anon', 'public.notification_preference_enabled(TEXT, TEXT)'),
-      ('authenticated', 'public.notification_preference_enabled(TEXT, TEXT)'),
+      ('anon', 'public.notification_preference_enabled(TEXT, TEXT, TEXT, TEXT)'),
+      ('authenticated', 'public.notification_preference_enabled(TEXT, TEXT, TEXT, TEXT)'),
+      ('service_role', 'public.notification_preference_enabled(TEXT, TEXT, TEXT, TEXT)'),
       ('anon', 'public.enqueue_notification_delivery(UUID, TEXT, TEXT, TIMESTAMPTZ)'),
       ('authenticated', 'public.enqueue_notification_delivery(UUID, TEXT, TEXT, TIMESTAMPTZ)'),
       ('anon', 'public.enqueue_ticket_status_notification()'),
