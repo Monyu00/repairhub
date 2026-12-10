@@ -138,6 +138,10 @@ _Avoid_: Delay notice, extension alert
 A per-account, role-scoped setting for one notification item and channel (In-app Notification, Email, or Social Notification). It controls eligibility without changing the event's recipient rules; the Discord item remains gated by the Social Notification Switch. Data is grouped by recipient role, and legacy flat keys are used only as a fallback.
 _Avoid_: Subscription, opt-out, notification setting, 通知訂閱
 
+**Notification Eligibility** (通知資格):
+The per-channel decision of whether one Ticket event may notify a recipient, made from the event's recipient rules and that recipient's **Notification Preference**. A **Delivery** or **In-app Notification** is created only for an eligible recipient.
+_Avoid_: notification filter, gate, allowed check
+
 **Ticket Status Preference**:
 The Notification Preference item covering a Reporter's own Ticket status changes; it is stored under the Reporter recipient role even for an Admin or Technician. For a Reporter it also includes the Submission Confirmation, while an Admin separately controls all Ticket status changes and new Ticket notices.
 _Avoid_: status notification, lifecycle switch
