@@ -26,6 +26,10 @@ export function claimQueueTicket(tickets: TicketRecord[], ticket: TicketRecord):
   return [{ ...ticket, status: "in_progress" }, ...tickets.filter((current) => current.id !== ticket.id)];
 }
 
-export function completeQueueTicket(tickets: TicketRecord[], ticketId: string): TicketRecord[] {
+export function rollbackClaimQueueTicket(tickets: TicketRecord[], ticket: TicketRecord): TicketRecord[] {
+  return tickets.map((current) => (current.id === ticket.id ? ticket : current));
+}
+
+export function completeTicket(tickets: TicketRecord[], ticketId: string): TicketRecord[] {
   return tickets.map((ticket) => (ticket.id === ticketId ? { ...ticket, status: "completed" } : ticket));
 }

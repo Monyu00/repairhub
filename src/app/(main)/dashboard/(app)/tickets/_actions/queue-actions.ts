@@ -10,7 +10,7 @@ export async function fetchTechnicianQueue(): Promise<
   | {
       success: true;
       tickets: Awaited<ReturnType<typeof getTechnicianQueueTickets>>["tickets"];
-      subscribedCategoryIds: string[];
+      technicianCategoryIds: string[];
     }
   | { success: false; error?: string }
 > {
@@ -18,7 +18,7 @@ export async function fetchTechnicianQueue(): Promise<
     const user = await requireAuth();
 
     if (user.role !== "technician") {
-      return { success: true as const, tickets: [], subscribedCategoryIds: [] };
+      return { success: true as const, tickets: [], technicianCategoryIds: [] };
     }
 
     const queue = await getTechnicianQueueTickets(user.supabase, {

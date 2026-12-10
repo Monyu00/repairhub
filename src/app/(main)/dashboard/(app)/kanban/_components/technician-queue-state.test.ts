@@ -1,6 +1,12 @@
 import type { TicketRecord } from "@/server/tickets/query";
 
-import { claimQueueTicket, completeQueueTicket, mergeEligibleQueueTicket } from "./technician-queue-state";
+import {
+  claimQueueTicket,
+  completeTicket,
+  mergeEligibleQueueTicket,
+  type QueueRealtimeEvent,
+  rollbackClaimQueueTicket,
+} from "./technician-queue-state";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -37,6 +43,23 @@ test("mergeEligibleQueueTicket removes only non-queue pending tickets on UPDATE"
   assert.deepEqual(mergeEligibleQueueTicket([inProgress], "UPDATE", ticketId, null), [inProgress]);
 });
 
+test("mergeEligibleQueueTicket fails closed for malformed events and ticket IDs", () => {
+  const malformedEvent = "DELETE" as QueueRealtimeEvent;
+
+  assert.deepEqual(mergeEligibleQueueTicket([pendingTicket], malformedEvent, pendingTicket.id, pendingTicket), [
+    pendingTicket,
+  ]);
+  assert.deepEqual(mergeEligibleQueueTicket([pendingTicket], "INSERT", "not-a-uuid", pendingTicket), [pendingTicket]);
+});
+
+test("mergeEligibleQueueTicket fails closed when the eligible ticket ID or status mismatches", () => {
+  const mismatched = { ...pendingTicket, id: "00000000-0000-4000-8000-000000000002" } as unknown as TicketRecord;
+  const nonPending = { ...pendingTicket, status: "in_progress" } as unknown as TicketRecord;
+
+  assert.deepEqual(mergeEligibleQueueTicket([pendingTicket], "INSERT", pendingTicket.id, mismatched), [pendingTicket]);
+  assert.deepEqual(mergeEligibleQueueTicket([pendingTicket], "INSERT", pendingTicket.id, nonPending), [pendingTicket]);
+});
+
 test("claimQueueTicket optimistically moves a pending ticket to in progress", () => {
   const inProgress = { ...pendingTicket, status: "in_progress" } as unknown as TicketRecord;
 
@@ -44,11 +67,17 @@ test("claimQueueTicket optimistically moves a pending ticket to in progress", ()
   assert.deepEqual(claimQueueTicket([], pendingTicket), [inProgress]);
 });
 
-test("completeQueueTicket updates an existing ticket to completed", () => {
+test("rollbackClaimQueueTicket restores the claimed ticket to its original pending state", () => {
+  const inProgress = { ...pendingTicket, status: "in_progress" } as unknown as TicketRecord;
+
+  assert.deepEqual(rollbackClaimQueueTicket([inProgress], pendingTicket), [pendingTicket]);
+});
+
+test("completeTicket updates an existing ticket to completed", () => {
   const ticketId = "00000000-0000-4000-8000-000000000001";
   const inProgress = { ...pendingTicket, status: "in_progress" } as unknown as TicketRecord;
   const completed = { ...inProgress, status: "completed" } as unknown as TicketRecord;
 
-  assert.deepEqual(completeQueueTicket([inProgress], ticketId), [completed]);
-  assert.deepEqual(completeQueueTicket([], ticketId), []);
+  assert.deepEqual(completeTicket([inProgress], ticketId), [completed]);
+  assert.deepEqual(completeTicket([], ticketId), []);
 });

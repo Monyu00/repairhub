@@ -22,7 +22,6 @@ import { toast } from "sonner";
 import { ClaimConfirmDialog } from "@/components/tickets/claim-confirm-dialog";
 import { getTicketStatusPresentation } from "@/components/tickets/ticket-status";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import type { TicketRecord } from "@/server/tickets/query";
 
@@ -39,12 +38,11 @@ import {
   parseKanbanViewParam,
   sortKanbanTickets,
 } from "./kanban-view-state";
+import type { InitialTechnicianQueueInput } from "./use-technician-queue";
 import { useTechnicianQueue } from "./use-technician-queue";
 
 interface KanbanBoardProps {
-  initialTickets: TicketRecord[];
-  initialSubscribedCategoryIds?: string[];
-  initialQueueError?: boolean;
+  initialQueue: InitialTechnicianQueueInput;
   userId: string;
   canViewReporter: boolean;
 }
@@ -55,17 +53,9 @@ const COLUMN_EMPTY_HINTS: Record<KanbanColumn, string> = {
   completed: "目前無已完工案件",
 };
 
-export function KanbanBoard({
-  initialTickets,
-  initialSubscribedCategoryIds,
-  initialQueueError,
-  userId,
-  canViewReporter,
-}: KanbanBoardProps) {
-  const { tickets, subscribedCategoryIds, queueError, confirmClaim, complete } = useTechnicianQueue({
-    initialTickets,
-    initialSubscribedCategoryIds,
-    initialQueueError,
+export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoardProps) {
+  const { tickets, technicianCategoryIds, queueError, confirmClaim, completeTicket } = useTechnicianQueue({
+    initialQueue,
     userId,
   });
   const [activeTicket, setActiveTicket] = useState<TicketRecord | null>(null);
@@ -148,7 +138,7 @@ export function KanbanBoard({
       ? filteredTickets.filter((t) => t.status === "pending")
       : filteredTickets.filter((t) => t.status === column);
 
-  const pendingEmptyHint = getPendingEmptyHint(queueError, subscribedCategoryIds.length, Boolean(query.trim()));
+  const pendingEmptyHint = getPendingEmptyHint(queueError, technicianCategoryIds.length, Boolean(query.trim()));
 
   const renderActiveView = () => {
     if (view === "board") {
@@ -163,7 +153,6 @@ export function KanbanBoard({
                 canViewReporter={canViewReporter}
                 returnTo={returnTo}
                 actions={{ onClaim: openClaimDialog, onSendCompletion: setCompletionTicket }}
-                isLoading={false}
                 emptyHint={column === "pending" ? pendingEmptyHint : COLUMN_EMPTY_HINTS[column]}
               />
             ))}
@@ -208,7 +197,11 @@ export function KanbanBoard({
         </div>
       )}
 
-      <CompletionDialog ticket={completionTicket} onClose={() => setCompletionTicket(null)} onCompleted={complete} />
+      <CompletionDialog
+        ticket={completionTicket}
+        onClose={() => setCompletionTicket(null)}
+        onCompleted={completeTicket}
+      />
 
       <ClaimConfirmDialog
         key={claimCandidate?.id ?? "none"}
@@ -226,7 +219,6 @@ interface KanbanColumnPanelProps {
   canViewReporter: boolean;
   returnTo?: string;
   actions: KanbanCardActions;
-  isLoading: boolean;
   emptyHint: string;
 }
 
@@ -235,15 +227,7 @@ interface KanbanCardActions {
   onSendCompletion: (ticket: TicketRecord) => void;
 }
 
-function KanbanColumnPanel({
-  column,
-  tickets,
-  canViewReporter,
-  returnTo,
-  actions,
-  isLoading,
-  emptyHint,
-}: KanbanColumnPanelProps) {
+function KanbanColumnPanel({ column, tickets, canViewReporter, returnTo, actions, emptyHint }: KanbanColumnPanelProps) {
   const { setNodeRef, isOver } = useDroppable({ id: column });
   const presentation = getTicketStatusPresentation(column);
 
@@ -266,25 +250,16 @@ function KanbanColumnPanel({
       >
         <ScrollArea className="h-full">
           <div className="flex flex-col gap-3 pr-1">
-            {isLoading && (
-              <div className="text-muted-foreground flex items-center justify-center gap-2 py-8 text-xs">
-                <Spinner className="text-primary size-4" />
-                <span>載入待處理案件中…</span>
-              </div>
-            )}
-            {!isLoading && tickets.length === 0 && (
-              <p className="text-muted-foreground py-8 text-center text-xs">{emptyHint}</p>
-            )}
-            {!isLoading &&
-              tickets.map((ticket) => (
-                <DraggableKanbanCard
-                  key={ticket.id}
-                  ticket={ticket}
-                  canViewReporter={canViewReporter}
-                  returnTo={returnTo}
-                  actions={actions}
-                />
-              ))}
+            {tickets.length === 0 && <p className="text-muted-foreground py-8 text-center text-xs">{emptyHint}</p>}
+            {tickets.map((ticket) => (
+              <DraggableKanbanCard
+                key={ticket.id}
+                ticket={ticket}
+                canViewReporter={canViewReporter}
+                returnTo={returnTo}
+                actions={actions}
+              />
+            ))}
           </div>
         </ScrollArea>
       </div>

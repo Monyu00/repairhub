@@ -4,7 +4,7 @@ import { getApplicationDateKey } from "@/lib/formatters";
 import type { Database } from "@/lib/supabase/database.types";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
 import { queryTickets, type TicketRecord, type ViewerContext } from "@/server/tickets/query";
-import { getTechnicianSubscribedCategoryIds } from "@/server/tickets/read";
+import { getTechnicianCategoryIds } from "@/server/tickets/read";
 
 export interface DashboardSummary {
   pendingCount: number;
@@ -78,7 +78,7 @@ async function fetchDashboardSummary(
 
   let categoryIds: string[] | undefined;
   if (!isAdmin) {
-    const technicianCategoryIds = await getTechnicianSubscribedCategoryIds(supabase, { viewerContext });
+    const technicianCategoryIds = await getTechnicianCategoryIds(supabase, { viewerContext });
     if (!technicianCategoryIds) {
       return EMPTY_DASHBOARD_SUMMARY;
     }
