@@ -208,7 +208,8 @@ BEGIN
       now(),
       'email',
       NULL,
-      'reporter'
+      'reporter',
+      format('ticket:%s:assigned', assigned_ticket_id)
     );
 
     RAISE EXCEPTION 'An unsupported event and recipient role must fail closed.';

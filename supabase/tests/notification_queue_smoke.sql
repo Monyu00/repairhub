@@ -106,7 +106,11 @@ BEGIN
     status_ticket_id,
     'in_progress',
     'ReportER@Example.com',
-    (SELECT updated_at FROM public.tickets WHERE id = status_ticket_id)
+    (SELECT updated_at FROM public.tickets WHERE id = status_ticket_id),
+    NULL,
+    'reporter',
+    format('ticket:%s:in_progress:%s', status_ticket_id,
+      extract(epoch FROM (SELECT updated_at FROM public.tickets WHERE id = status_ticket_id))::text)
   );
 
   SELECT count(*) INTO delivery_count

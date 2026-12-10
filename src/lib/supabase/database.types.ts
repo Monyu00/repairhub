@@ -612,10 +612,6 @@ export type Database = {
         Args: { p_delivery_id: string };
         Returns: number;
       };
-      notification_preference_enabled: {
-        Args: { p_event_key: string; p_recipient_email: string };
-        Returns: boolean;
-      };
       process_due_notification_deliveries: { Args: never; Returns: undefined };
       reorder_buildings: { Args: { ordered_ids: string[] }; Returns: undefined };
       reorder_categories: {

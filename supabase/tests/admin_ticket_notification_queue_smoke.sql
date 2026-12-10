@@ -88,7 +88,7 @@ BEGIN
     (duplicate_social_ticket_id, 'pending', category_id, space_id, 'Admin queue social dedup', 'reporter-admin-queue@example.com'),
     (failure_ticket_id, 'pending', category_id, space_id, 'Admin queue failure isolation', 'reporter-admin-queue@example.com');
 
-  PERFORM public.enqueue_admin_ticket_notification(all_channel_ticket_id, 'ticket_overdue', event_at);
+  PERFORM public.notify_ticket_event(all_channel_ticket_id, 'ticket_overdue', event_at);
 
   SELECT count(*) INTO notification_count
   FROM public.notifications
@@ -248,25 +248,31 @@ BEGIN
     RAISE EXCEPTION 'Expected the inactive Admin to have no Social Delivery, found %.', delivery_count;
   END IF;
 
-  IF NOT has_function_privilege('service_role', 'public.enqueue_admin_ticket_notification(UUID, TEXT, TIMESTAMPTZ)', 'EXECUTE')
-    OR has_function_privilege('anon', 'public.enqueue_admin_ticket_notification(UUID, TEXT, TIMESTAMPTZ)', 'EXECUTE')
-    OR has_function_privilege('authenticated', 'public.enqueue_admin_ticket_notification(UUID, TEXT, TIMESTAMPTZ)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'Admin ticket notification queue must be service-role-only.';
+  IF EXISTS (
+    SELECT 1
+    FROM (VALUES ('anon'), ('authenticated'), ('service_role')) AS role_name(role_name)
+    WHERE has_function_privilege(
+      role_name.role_name,
+      'public.notify_ticket_event(UUID, TEXT, TIMESTAMPTZ)',
+      'EXECUTE'
+    )
+  ) THEN
+    RAISE EXCEPTION 'Ticket notification dispatch must be SQL-internal.';
   END IF;
 
   DO $unsupported$
   BEGIN
-    PERFORM public.enqueue_admin_ticket_notification(all_channel_ticket_id, 'unsupported', event_at);
+    PERFORM public.notify_ticket_event(all_channel_ticket_id, 'unsupported', event_at);
     RAISE EXCEPTION 'Expected an unsupported event type to be rejected.';
   EXCEPTION WHEN others THEN
-    IF SQLERRM <> 'Unsupported admin ticket notification event type: unsupported' THEN
+    IF SQLERRM <> 'Unsupported notification event type: unsupported' THEN
       RAISE EXCEPTION 'Unexpected unsupported event error: %', SQLERRM;
     END IF;
   END
   $unsupported$;
 
-  PERFORM public.enqueue_admin_ticket_notification(idempotent_ticket_id, 'ticket_sla_extended', event_at);
-  PERFORM public.enqueue_admin_ticket_notification(idempotent_ticket_id, 'ticket_sla_extended', event_at);
+  PERFORM public.notify_ticket_event(idempotent_ticket_id, 'ticket_sla_extended', event_at);
+  PERFORM public.notify_ticket_event(idempotent_ticket_id, 'ticket_sla_extended', event_at);
 
   SELECT count(*) INTO notification_count
   FROM public.notifications
@@ -286,7 +292,7 @@ BEGIN
     RAISE EXCEPTION 'Expected repeated queueing to keep ten Deliveries, found %.', delivery_count;
   END IF;
 
-  PERFORM public.enqueue_admin_ticket_notification(duplicate_social_ticket_id, 'ticket_overdue', event_at);
+  PERFORM public.notify_ticket_event(duplicate_social_ticket_id, 'ticket_overdue', event_at);
 
   SELECT count(*) INTO delivery_count
   FROM public.notification_log
@@ -314,7 +320,7 @@ BEGIN
     WHEN (NEW.recipient_id = failing_admin_id)
     EXECUTE FUNCTION public.fail_admin_queue_recipient_notification();
 
-  PERFORM public.enqueue_admin_ticket_notification(failure_ticket_id, 'ticket_overdue', event_at);
+  PERFORM public.notify_ticket_event(failure_ticket_id, 'ticket_overdue', event_at);
 
   SELECT count(*) INTO notification_count
   FROM public.notifications
