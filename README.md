@@ -47,14 +47,14 @@ npm run dev
 
 常用指令：
 
-| 指令                                   | 用途                             |
-| -------------------------------------- | -------------------------------- |
-| `npm run dev`                          | 啟動開發伺服器                   |
+| 指令                                   | 用途                           |
+| -------------------------------------- | ------------------------------ |
+| `npm run dev`                          | 啟動開發伺服器                 |
 | `npm run build`                        | 產出正式版本（使用 Turbopack） |
-| `npm run start`                        | 啟動正式版本                     |
-| `npm run lint` / `npm run check`       | Biome 檢查                       |
-| `npm run check:fix` / `npm run format` | 自動修正與排版                   |
-| `npm run generate:presets`             | 重新產生主題預設檔               |
+| `npm run start`                        | 啟動正式版本                   |
+| `npm run lint` / `npm run check`       | Biome 檢查                     |
+| `npm run check:fix` / `npm run format` | 自動修正與排版                 |
+| `npm run generate:presets`             | 重新產生主題預設檔             |
 
 資料庫 migration 依時間排序放在 `supabase/migrations/`，套用方式與通知的正式環境佈建流程見 [docs/notifications.md](docs/notifications.md)。
 
