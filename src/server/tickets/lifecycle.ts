@@ -7,7 +7,12 @@ import { rollbackTicketPhotos, storeTicketPhotos } from "@/lib/storage/ticket-ph
 import type { Database } from "@/lib/supabase/database.types";
 import type { AuthenticatedUser } from "@/server/auth";
 
-import { getTicketTransitionCapability } from "./capabilities";
+import {
+  getReporterTransitionCapability,
+  getTicketTransitionCapability,
+  type ReporterTransitionActor,
+  type TicketTransitionDecision,
+} from "./capabilities";
 
 export type TicketStatus = Database["public"]["Enums"]["ticket_status"];
 
@@ -24,8 +29,7 @@ export type ActorContext =
   | { type: "admin"; userId: string; displayName?: string }
   | { type: "technician"; userId: string; displayName?: string }
   | { type: "user"; userId: string; displayName?: string }
-  | { type: "reporter"; email: string }
-  | { type: "system" };
+  | { type: "reporter"; email: string };
 
 export function actorFromAuthUser(user: AuthenticatedUser): ActorContext {
   if (user.role === "admin") {
@@ -82,6 +86,46 @@ export type TransitionResult =
       code: TransitionErrorCode;
     };
 
+type TransitionFailure = Pick<Extract<TransitionResult, { success: false }>, "error" | "code">;
+type TransitionCapabilityDecision = Extract<TicketTransitionDecision, { enabled: boolean }>;
+
+type TransitionNote = {
+  authorId: string | null;
+  content: string;
+};
+
+type TransitionMutation = {
+  newStatus: TicketStatus;
+  assignedTo: string | null;
+  note?: TransitionNote;
+};
+
+type TransitionTicketRow = {
+  status: string;
+  assigned_to: string | null;
+  reporter_email: string | null;
+};
+
+type TransitionContext<T extends TransitionPayload> = {
+  supabase: SupabaseClient<Database>;
+  ticketId: string;
+  actor: ActorContext;
+  ticket: TransitionTicketRow;
+  currentStatus: TicketStatus;
+  payload: T;
+  skipRevalidation: boolean;
+};
+
+type TransitionDefinition<T extends TransitionPayload> = {
+  decision: (context: TransitionContext<T>) => TransitionCapabilityDecision;
+  guard: (context: TransitionContext<T>, decision: TransitionCapabilityDecision) => TransitionFailure | null;
+  mutate: (context: TransitionContext<T>) => Promise<TransitionMutation | TransitionFailure>;
+};
+
+type TransitionDefinitions = {
+  [K in TicketTransitionType]: TransitionDefinition<Extract<TransitionPayload, { transition: K }>>;
+};
+
 function viewerFromActor(actor: ActorContext) {
   return actor.type === "admin" || actor.type === "technician"
     ? { role: actor.type, userId: actor.userId }
@@ -95,6 +139,54 @@ function staffUserId(actor: ActorContext): string {
 
 function reporterEmailMatches(ticketEmail: string | null, actorEmail?: string) {
   return Boolean(ticketEmail && actorEmail && ticketEmail.toLowerCase() === actorEmail.trim().toLowerCase());
+}
+
+function reporterTransitionActor(actor: ActorContext, ticketEmail: string | null): ReporterTransitionActor {
+  if (actor.type === "admin" || actor.type === "technician") {
+    return { role: actor.type, userId: actor.userId };
+  }
+  if (actor.type === "reporter") {
+    return { role: "reporter", emailMatches: reporterEmailMatches(ticketEmail, actor.email) };
+  }
+  return { role: "reporter", emailMatches: false };
+}
+
+function transitionFailure(decision: TransitionCapabilityDecision): TransitionFailure | null {
+  if (decision.enabled) return null;
+
+  return {
+    error: decision.transitionError,
+    code: decision.errorCode,
+  };
+}
+
+async function updateTicketStatus(
+  supabase: SupabaseClient<Database>,
+  ticketId: string,
+  payload: Database["public"]["Tables"]["tickets"]["Update"],
+  previousStatus: TicketStatus,
+  failure: TransitionFailure,
+): Promise<TransitionFailure | null> {
+  const query = supabase.from("tickets").update(payload, { count: "exact" }).eq("id", ticketId);
+  const { count, error } = await query.eq("status", previousStatus);
+
+  if (error) {
+    console.error("Failed to update Ticket status:", error);
+    return failure;
+  }
+
+  if (count === 0) {
+    return {
+      error: failure.error,
+      code: "CONCURRENCY_CONFLICT",
+    };
+  }
+
+  return null;
+}
+
+function staffTransitionLabel(actor: ActorContext): string {
+  return actor.type === "admin" ? "管理者" : "技師";
 }
 
 export type CreateTicketFieldKey =
@@ -306,10 +398,376 @@ export async function createTicket(
   };
 }
 
+async function executeSharedTransition<T extends TransitionPayload>(
+  context: TransitionContext<T>,
+  definition: TransitionDefinition<T>,
+): Promise<TransitionResult> {
+  const guardFailure = definition.guard(context, definition.decision(context));
+  if (guardFailure) {
+    return {
+      success: false,
+      error: guardFailure.error,
+      code: guardFailure.code,
+    };
+  }
+
+  const mutation = await definition.mutate(context);
+  if ("code" in mutation) {
+    return {
+      success: false,
+      error: mutation.error,
+      code: mutation.code,
+    };
+  }
+
+  if (mutation.note) {
+    await context.supabase.from("ticket_notes").insert({
+      ticket_id: context.ticketId,
+      author_id: mutation.note.authorId,
+      content: mutation.note.content,
+      type: "status_change",
+    });
+  }
+
+  if (!context.skipRevalidation) revalidateTicketPaths(context.ticketId);
+
+  return {
+    success: true,
+    data: {
+      ticketId: context.ticketId,
+      previousStatus: context.currentStatus,
+      newStatus: mutation.newStatus,
+      assignedTo: mutation.assignedTo,
+    },
+  };
+}
+
+const transitionDefinitions: TransitionDefinitions = {
+  claim: {
+    decision: ({ actor, currentStatus, ticket }) =>
+      getTicketTransitionCapability(
+        { status: currentStatus, assignedTo: ticket.assigned_to },
+        viewerFromActor(actor),
+        "claim",
+      ),
+    guard: (_context, decision) => transitionFailure(decision),
+    mutate: async ({ actor, supabase, ticketId }) => {
+      const technicianId = staffUserId(actor);
+      const { data: success, error: rpcError } = await supabase.rpc("claim_ticket", {
+        p_ticket_id: ticketId,
+        p_technician_id: technicianId,
+      });
+
+      if (rpcError || !success) {
+        if (rpcError) {
+          console.error("claim_ticket RPC error:", rpcError);
+        }
+
+        return {
+          error: rpcError?.message || "接單失敗或該案件已被其他技師接單",
+          code: "CONCURRENCY_CONFLICT",
+        };
+      }
+
+      return {
+        newStatus: "in_progress",
+        assignedTo: technicianId,
+      };
+    },
+  },
+  assign: {
+    decision: ({ actor, currentStatus, ticket }) =>
+      getTicketTransitionCapability(
+        { status: currentStatus, assignedTo: ticket.assigned_to },
+        viewerFromActor(actor),
+        "assign",
+      ),
+    guard: ({ payload }, decision) => {
+      if (decision.errorCode === "UNAUTHORIZED") {
+        return { error: decision.transitionError, code: decision.errorCode };
+      }
+
+      if (!payload.technicianId) {
+        return { error: "請選擇要指派的技師", code: "VALIDATION_FAILED" };
+      }
+
+      return transitionFailure(decision);
+    },
+    mutate: async ({ actor, currentStatus, payload, supabase, ticketId }) => {
+      const { data: techProfile, error: techError } = await supabase
+        .from("profiles")
+        .select("id, user_role, display_name, is_active")
+        .eq("id", payload.technicianId)
+        .maybeSingle();
+
+      if (techError || !techProfile || techProfile.user_role !== "technician" || !techProfile.is_active) {
+        return {
+          error: "所選使用者非有效技師",
+          code: "VALIDATION_FAILED",
+        };
+      }
+
+      const updateFailure = await updateTicketStatus(
+        supabase,
+        ticketId,
+        {
+          status: "in_progress",
+          assigned_to: payload.technicianId,
+        },
+        currentStatus,
+        {
+          error: "指派技師失敗",
+          code: "DATABASE_ERROR",
+        },
+      );
+      if (updateFailure) return updateFailure;
+
+      const techName = techProfile.display_name || `技師 (${payload.technicianId.slice(0, 8)})`;
+
+      return {
+        newStatus: "in_progress",
+        assignedTo: payload.technicianId,
+        note: {
+          authorId: staffUserId(actor),
+          content: `管理者已指派此單據給 ${techName}`,
+        },
+      };
+    },
+  },
+  submit_closure: {
+    decision: ({ actor, currentStatus, ticket }) =>
+      getTicketTransitionCapability(
+        { status: currentStatus, assignedTo: ticket.assigned_to },
+        viewerFromActor(actor),
+        "closure",
+      ),
+    guard: ({ payload }, decision) => {
+      const decisionFailure = transitionFailure(decision);
+      if (decisionFailure) return decisionFailure;
+
+      if (payload.photosBase64.length === 0) {
+        return {
+          error: "結案需至少上傳 1 張完工證明照片",
+          code: "VALIDATION_FAILED",
+        };
+      }
+
+      if (payload.photosBase64.length > DEFAULT_MAX_PHOTOS) {
+        return {
+          error: `完工照片最多不可超過 ${DEFAULT_MAX_PHOTOS} 張`,
+          code: "VALIDATION_FAILED",
+        };
+      }
+
+      return null;
+    },
+    mutate: async ({ actor, currentStatus, payload, supabase, ticketId, ticket }) => {
+      const photoResult = await storeTicketPhotos(supabase, {
+        ticketId,
+        phase: "closure",
+        photosBase64: payload.photosBase64,
+      });
+
+      if (!photoResult.success) {
+        return {
+          error: photoResult.error ?? "結案照片上傳失敗",
+          code: "PHOTO_UPLOAD_FAILED",
+        };
+      }
+
+      const updateFailure = await updateTicketStatus(supabase, ticketId, { status: "completed" }, currentStatus, {
+        error: "更新單據狀態失敗",
+        code: "DATABASE_ERROR",
+      });
+      if (updateFailure) return updateFailure;
+
+      return {
+        newStatus: "completed",
+        assignedTo: ticket.assigned_to,
+        note: {
+          authorId: staffUserId(actor),
+          content: payload.summary?.trim()
+            ? `已提交完工結案：${payload.summary.trim()}`
+            : "技師已完成維修並提交結案照片",
+        },
+      };
+    },
+  },
+  confirm_fix: {
+    decision: ({ actor, currentStatus, ticket }) =>
+      getReporterTransitionCapability(
+        { status: currentStatus },
+        reporterTransitionActor(actor, ticket.reporter_email),
+        "confirmFix",
+      ),
+    guard: ({ payload }, decision) => {
+      const decisionFailure = transitionFailure(decision);
+      if (decisionFailure) return decisionFailure;
+
+      if (payload.rating != null && (!Number.isInteger(payload.rating) || payload.rating < 1 || payload.rating > 5)) {
+        return {
+          error: "評分必須為 1 至 5 之間的整數",
+          code: "VALIDATION_FAILED",
+        };
+      }
+
+      return null;
+    },
+    mutate: async ({ actor, currentStatus, payload, supabase, ticketId, ticket }) => {
+      const updatePayload: Record<string, unknown> = { status: "closed" };
+      if (payload.rating != null) {
+        updatePayload.rating = payload.rating;
+        updatePayload.rated_at = new Date().toISOString();
+      }
+
+      const updateFailure = await updateTicketStatus(supabase, ticketId, updatePayload, currentStatus, {
+        error: "操作失敗，請稍後再試",
+        code: "DATABASE_ERROR",
+      });
+      if (updateFailure) return updateFailure;
+
+      const authorId = actor.type === "admin" || actor.type === "technician" ? actor.userId : null;
+      const ratingLabel = payload.rating != null ? `（評分：${payload.rating} 星）` : "";
+      const noteContent =
+        actor.type === "admin" || actor.type === "technician"
+          ? `${staffTransitionLabel(actor)}已代通報人確認修復完成${ratingLabel}，報修單結案`
+          : `通報人已確認修復完成${ratingLabel}，報修單結案`;
+
+      return {
+        newStatus: "closed",
+        assignedTo: ticket.assigned_to,
+        note: {
+          authorId,
+          content: noteContent,
+        },
+      };
+    },
+  },
+  reopen: {
+    decision: ({ actor, currentStatus, ticket }) =>
+      getReporterTransitionCapability(
+        { status: currentStatus },
+        reporterTransitionActor(actor, ticket.reporter_email),
+        "reopen",
+      ),
+    guard: ({ payload }, decision) => {
+      if (decision.errorCode === "INVALID_PREVIOUS_STATUS") {
+        return { error: decision.transitionError, code: decision.errorCode };
+      }
+
+      if (!payload.feedback.trim()) {
+        return {
+          error: "請輸入問題反饋說明",
+          code: "VALIDATION_FAILED",
+        };
+      }
+
+      return transitionFailure(decision);
+    },
+    mutate: async ({ actor, currentStatus, payload, supabase, ticketId, ticket }) => {
+      const updateFailure = await updateTicketStatus(
+        supabase,
+        ticketId,
+        {
+          status: "in_progress",
+          rating: null,
+          rated_at: null,
+        },
+        currentStatus,
+        {
+          error: "操作失敗，請稍後再試",
+          code: "DATABASE_ERROR",
+        },
+      );
+      if (updateFailure) return updateFailure;
+
+      return {
+        newStatus: "in_progress",
+        assignedTo: ticket.assigned_to,
+        note: {
+          authorId: actor.type === "admin" || actor.type === "technician" ? actor.userId : null,
+          content: `通報人反映問題仍在，已重新開啟工單：${payload.feedback.trim()}`,
+        },
+      };
+    },
+  },
+  return_to_pending: {
+    decision: ({ actor, currentStatus, ticket }) =>
+      getTicketTransitionCapability(
+        { status: currentStatus, assignedTo: ticket.assigned_to },
+        viewerFromActor(actor),
+        "returnToPending",
+      ),
+    guard: (_context, decision) => transitionFailure(decision),
+    mutate: async ({ actor, currentStatus, supabase, ticketId }) => {
+      const updateFailure = await updateTicketStatus(
+        supabase,
+        ticketId,
+        {
+          status: "pending",
+          assigned_to: null,
+        },
+        currentStatus,
+        {
+          error: "退回待處理失敗",
+          code: "DATABASE_ERROR",
+        },
+      );
+      if (updateFailure) return updateFailure;
+
+      return {
+        newStatus: "pending",
+        assignedTo: null,
+        note: {
+          authorId: staffUserId(actor),
+          content: "管理者已將此單據退回待處理狀態（清除指派技師）",
+        },
+      };
+    },
+  },
+  cancel: {
+    decision: ({ actor, currentStatus, ticket }) =>
+      getTicketTransitionCapability(
+        { status: currentStatus, assignedTo: ticket.assigned_to },
+        viewerFromActor(actor),
+        "cancel",
+      ),
+    guard: ({ payload }, decision) => {
+      if (decision.errorCode === "UNAUTHORIZED") {
+        return { error: decision.transitionError, code: decision.errorCode };
+      }
+
+      if (!payload.reason.trim()) {
+        return {
+          error: "請輸入取消原因",
+          code: "VALIDATION_FAILED",
+        };
+      }
+
+      return transitionFailure(decision);
+    },
+    mutate: async ({ actor, currentStatus, payload, supabase, ticketId, ticket }) => {
+      const updateFailure = await updateTicketStatus(supabase, ticketId, { status: "cancelled" }, currentStatus, {
+        error: "取消單據失敗",
+        code: "DATABASE_ERROR",
+      });
+      if (updateFailure) return updateFailure;
+
+      return {
+        newStatus: "cancelled",
+        assignedTo: ticket.assigned_to,
+        note: {
+          authorId: staffUserId(actor),
+          content: `管理者已取消此單據，原因：${payload.reason.trim()}`,
+        },
+      };
+    },
+  },
+};
+
 /**
  * Deep module: Ticket Lifecycle State Machine
- * Encapsulates state validation, actor authorization, atomic status mutations,
- * automatic audit notes logging, photo attachment coordination, and cache revalidation.
+ * Shares the decision, guarded mutation, audit note, revalidation, and result path across transitions.
  */
 export async function transitionTicket(
   supabase: SupabaseClient<Database>,
@@ -317,7 +775,6 @@ export async function transitionTicket(
 ): Promise<TransitionResult> {
   const { ticketId, actor, transition, skipRevalidation } = options;
 
-  // 1. Fetch current ticket state
   const { data: ticket, error: ticketError } = await supabase
     .from("tickets")
     .select("id, status, assigned_to, reporter_email")
@@ -332,493 +789,19 @@ export async function transitionTicket(
     };
   }
 
-  const currentStatus = ticket.status as TicketStatus;
+  const definition = transitionDefinitions[transition] as TransitionDefinition<TransitionPayload>;
+  const payload: TransitionPayload = options;
 
-  // 2. State transition dispatch and verification
-  switch (transition) {
-    case "claim": {
-      const decision = getTicketTransitionCapability(
-        { status: currentStatus, assignedTo: ticket.assigned_to },
-        viewerFromActor(actor),
-        "claim",
-      );
-      if (!decision.enabled) {
-        return {
-          success: false,
-          error: decision.transitionError,
-          code: decision.errorCode,
-        };
-      }
-
-      const { data: success, error: rpcError } = await supabase.rpc("claim_ticket", {
-        p_ticket_id: ticketId,
-        p_technician_id: staffUserId(actor),
-      });
-
-      if (rpcError || !success) {
-        if (rpcError) {
-          console.error("claim_ticket RPC error:", rpcError);
-        }
-        return {
-          success: false,
-          error: rpcError?.message || "接單失敗或該案件已被其他技師接單",
-          code: "CONCURRENCY_CONFLICT",
-        };
-      }
-
-      if (!skipRevalidation) revalidateTicketPaths(ticketId);
-
-      return {
-        success: true,
-        data: {
-          ticketId,
-          previousStatus: currentStatus,
-          newStatus: "in_progress",
-          assignedTo: staffUserId(actor),
-        },
-      };
-    }
-
-    case "assign": {
-      const decision = getTicketTransitionCapability(
-        { status: currentStatus, assignedTo: ticket.assigned_to },
-        viewerFromActor(actor),
-        "assign",
-      );
-      if (decision.errorCode === "UNAUTHORIZED") {
-        return {
-          success: false,
-          error: decision.transitionError,
-          code: decision.errorCode,
-        };
-      }
-
-      if (!options.technicianId) {
-        return {
-          success: false,
-          error: "請選擇要指派的技師",
-          code: "VALIDATION_FAILED",
-        };
-      }
-
-      if (!decision.enabled) {
-        return {
-          success: false,
-          error: decision.transitionError,
-          code: decision.errorCode,
-        };
-      }
-
-      const { data: techProfile, error: techError } = await supabase
-        .from("profiles")
-        .select("id, user_role, display_name, is_active")
-        .eq("id", options.technicianId)
-        .maybeSingle();
-
-      if (techError || !techProfile || techProfile.user_role !== "technician" || !techProfile.is_active) {
-        return {
-          success: false,
-          error: "所選使用者非有效技師",
-          code: "VALIDATION_FAILED",
-        };
-      }
-
-      const { error: updateError } = await supabase
-        .from("tickets")
-        .update({
-          status: "in_progress",
-          assigned_to: options.technicianId,
-        })
-        .eq("id", ticketId)
-        .eq("status", "pending");
-
-      if (updateError) {
-        console.error("Failed to assign ticket:", updateError);
-        return {
-          success: false,
-          error: "指派技師失敗",
-          code: "DATABASE_ERROR",
-        };
-      }
-
-      const techName = techProfile.display_name || `技師 (${options.technicianId.slice(0, 8)})`;
-
-      await supabase.from("ticket_notes").insert({
-        ticket_id: ticketId,
-        author_id: staffUserId(actor),
-        content: `管理者已指派此單據給 ${techName}`,
-        type: "status_change",
-      });
-
-      if (!skipRevalidation) revalidateTicketPaths(ticketId);
-
-      return {
-        success: true,
-        data: {
-          ticketId,
-          previousStatus: currentStatus,
-          newStatus: "in_progress",
-          assignedTo: options.technicianId,
-        },
-      };
-    }
-
-    case "submit_closure": {
-      const decision = getTicketTransitionCapability(
-        { status: currentStatus, assignedTo: ticket.assigned_to },
-        viewerFromActor(actor),
-        "closure",
-      );
-      if (!decision.enabled) {
-        return {
-          success: false,
-          error: decision.transitionError,
-          code: decision.errorCode,
-        };
-      }
-
-      const { photosBase64, summary } = options;
-      if (photosBase64.length === 0) {
-        return {
-          success: false,
-          error: "結案需至少上傳 1 張完工證明照片",
-          code: "VALIDATION_FAILED",
-        };
-      }
-
-      if (photosBase64.length > DEFAULT_MAX_PHOTOS) {
-        return {
-          success: false,
-          error: `完工照片最多不可超過 ${DEFAULT_MAX_PHOTOS} 張`,
-          code: "VALIDATION_FAILED",
-        };
-      }
-
-      // Store closure photos
-      const photoResult = await storeTicketPhotos(supabase, {
-        ticketId,
-        phase: "closure",
-        photosBase64,
-      });
-
-      if (!photoResult.success) {
-        return {
-          success: false,
-          error: photoResult.error ?? "結案照片上傳失敗",
-          code: "PHOTO_UPLOAD_FAILED",
-        };
-      }
-
-      const { error: updateError } = await supabase
-        .from("tickets")
-        .update({
-          status: "completed",
-        })
-        .eq("id", ticketId)
-        .eq("status", "in_progress");
-
-      if (updateError) {
-        console.error("Failed to update ticket status to completed:", updateError);
-        return {
-          success: false,
-          error: "更新單據狀態失敗",
-          code: "DATABASE_ERROR",
-        };
-      }
-
-      const closureNoteContent = summary?.trim() ? `已提交完工結案：${summary.trim()}` : "技師已完成維修並提交結案照片";
-
-      await supabase.from("ticket_notes").insert({
-        ticket_id: ticketId,
-        author_id: staffUserId(actor),
-        content: closureNoteContent,
-        type: "status_change",
-      });
-
-      if (!skipRevalidation) revalidateTicketPaths(ticketId);
-
-      return {
-        success: true,
-        data: {
-          ticketId,
-          previousStatus: currentStatus,
-          newStatus: "completed",
-          assignedTo: ticket.assigned_to,
-        },
-      };
-    }
-
-    case "confirm_fix": {
-      if (currentStatus !== "completed") {
-        return {
-          success: false,
-          error: "僅已完工的報修單可進行確認結案",
-          code: "INVALID_PREVIOUS_STATUS",
-        };
-      }
-
-      if (actor.type === "reporter") {
-        if (!reporterEmailMatches(ticket.reporter_email, actor.email)) {
-          return {
-            success: false,
-            error: "電子郵件不符，無法操作此報修單",
-            code: "UNAUTHORIZED",
-          };
-        }
-      }
-
-      if (options.rating != null) {
-        if (!Number.isInteger(options.rating) || options.rating < 1 || options.rating > 5) {
-          return {
-            success: false,
-            error: "評分必須為 1 至 5 之間的整數",
-            code: "VALIDATION_FAILED",
-          };
-        }
-      }
-
-      const updateData: {
-        status: "closed";
-        rating?: number | null;
-        rated_at?: string | null;
-      } = {
-        status: "closed",
-      };
-
-      if (options.rating != null) {
-        updateData.rating = options.rating;
-        updateData.rated_at = new Date().toISOString();
-      }
-
-      const { error: updateError } = await supabase
-        .from("tickets")
-        .update(updateData)
-        .eq("id", ticketId)
-        .eq("status", "completed");
-
-      if (updateError) {
-        console.error("Failed to confirm fix:", updateError);
-        return {
-          success: false,
-          error: "操作失敗，請稍後再試",
-          code: "DATABASE_ERROR",
-        };
-      }
-
-      const authorId = actor.type === "admin" || actor.type === "technician" ? actor.userId : null;
-      const ratingLabel = options.rating != null ? `（評分：${options.rating} 星）` : "";
-      const noteContent =
-        actor.type === "system"
-          ? "系統自動結案（完工逾 7 日無異議）"
-          : `通報人已確認修復完成${ratingLabel}，報修單結案`;
-
-      await supabase.from("ticket_notes").insert({
-        ticket_id: ticketId,
-        author_id: authorId,
-        content: noteContent,
-        type: "status_change",
-      });
-
-      if (!skipRevalidation) revalidateTicketPaths(ticketId);
-
-      return {
-        success: true,
-        data: {
-          ticketId,
-          previousStatus: currentStatus,
-          newStatus: "closed",
-          assignedTo: ticket.assigned_to,
-        },
-      };
-    }
-
-    case "reopen": {
-      if (currentStatus !== "completed") {
-        return {
-          success: false,
-          error: "僅已完工的報修單可重新開啟工單",
-          code: "INVALID_PREVIOUS_STATUS",
-        };
-      }
-
-      if (!options.feedback.trim()) {
-        return {
-          success: false,
-          error: "請輸入問題反饋說明",
-          code: "VALIDATION_FAILED",
-        };
-      }
-
-      if (actor.type === "reporter") {
-        if (!reporterEmailMatches(ticket.reporter_email, actor.email)) {
-          return {
-            success: false,
-            error: "電子郵件不符，無法操作此報修單",
-            code: "UNAUTHORIZED",
-          };
-        }
-      }
-
-      const { error: updateError } = await supabase
-        .from("tickets")
-        .update({
-          status: "in_progress",
-          rating: null,
-          rated_at: null,
-        })
-        .eq("id", ticketId)
-        .eq("status", "completed");
-
-      if (updateError) {
-        console.error("Failed to reopen ticket:", updateError);
-        return {
-          success: false,
-          error: "操作失敗，請稍後再試",
-          code: "DATABASE_ERROR",
-        };
-      }
-
-      const authorId = actor.type === "admin" || actor.type === "technician" ? actor.userId : null;
-
-      await supabase.from("ticket_notes").insert({
-        ticket_id: ticketId,
-        author_id: authorId,
-        content: `通報人反映問題仍在，已重新開啟工單：${options.feedback.trim()}`,
-        type: "status_change",
-      });
-
-      if (!skipRevalidation) revalidateTicketPaths(ticketId);
-
-      return {
-        success: true,
-        data: {
-          ticketId,
-          previousStatus: currentStatus,
-          newStatus: "in_progress",
-          assignedTo: ticket.assigned_to,
-        },
-      };
-    }
-
-    case "return_to_pending": {
-      const decision = getTicketTransitionCapability(
-        { status: currentStatus, assignedTo: ticket.assigned_to },
-        viewerFromActor(actor),
-        "returnToPending",
-      );
-      if (!decision.enabled) {
-        return {
-          success: false,
-          error: decision.transitionError,
-          code: decision.errorCode,
-        };
-      }
-
-      const { error: updateError } = await supabase
-        .from("tickets")
-        .update({
-          status: "pending",
-          assigned_to: null,
-        })
-        .eq("id", ticketId)
-        .eq("status", "in_progress");
-
-      if (updateError) {
-        console.error("Failed to return ticket to pending:", updateError);
-        return {
-          success: false,
-          error: "退回待處理失敗",
-          code: "DATABASE_ERROR",
-        };
-      }
-
-      await supabase.from("ticket_notes").insert({
-        ticket_id: ticketId,
-        author_id: staffUserId(actor),
-        content: "管理者已將此單據退回待處理狀態（清除指派技師）",
-        type: "status_change",
-      });
-
-      if (!skipRevalidation) revalidateTicketPaths(ticketId);
-
-      return {
-        success: true,
-        data: {
-          ticketId,
-          previousStatus: currentStatus,
-          newStatus: "pending",
-          assignedTo: null,
-        },
-      };
-    }
-
-    case "cancel": {
-      const decision = getTicketTransitionCapability(
-        { status: currentStatus, assignedTo: ticket.assigned_to },
-        viewerFromActor(actor),
-        "cancel",
-      );
-      if (decision.errorCode === "UNAUTHORIZED") {
-        return {
-          success: false,
-          error: decision.transitionError,
-          code: decision.errorCode,
-        };
-      }
-
-      if (!options.reason.trim()) {
-        return {
-          success: false,
-          error: "請輸入取消原因",
-          code: "VALIDATION_FAILED",
-        };
-      }
-
-      if (!decision.enabled) {
-        return {
-          success: false,
-          error: decision.transitionError,
-          code: decision.errorCode,
-        };
-      }
-
-      const { error: updateError } = await supabase.from("tickets").update({ status: "cancelled" }).eq("id", ticketId);
-
-      if (updateError) {
-        console.error("Failed to cancel ticket:", updateError);
-        return {
-          success: false,
-          error: "取消單據失敗",
-          code: "DATABASE_ERROR",
-        };
-      }
-
-      await supabase.from("ticket_notes").insert({
-        ticket_id: ticketId,
-        author_id: staffUserId(actor),
-        content: `管理者已取消此單據，原因：${options.reason.trim()}`,
-        type: "status_change",
-      });
-
-      if (!skipRevalidation) revalidateTicketPaths(ticketId);
-
-      return {
-        success: true,
-        data: {
-          ticketId,
-          previousStatus: currentStatus,
-          newStatus: "cancelled",
-          assignedTo: ticket.assigned_to,
-        },
-      };
-    }
-
-    default: {
-      return {
-        success: false,
-        error: "不支援的狀態轉換操作",
-        code: "VALIDATION_FAILED",
-      };
-    }
-  }
+  return executeSharedTransition(
+    {
+      actor,
+      currentStatus: ticket.status as TicketStatus,
+      payload,
+      skipRevalidation: Boolean(skipRevalidation),
+      supabase,
+      ticket,
+      ticketId,
+    },
+    definition,
+  );
 }
