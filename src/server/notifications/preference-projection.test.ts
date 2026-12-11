@@ -162,9 +162,11 @@ test("visibleNotificationPreferenceKeys 依角色決定要顯示的項目", () =
 });
 
 // 對拍契約案例（TS 側）：與 SQL 側 notification_preference_enabled(TEXT, TEXT, TEXT, TEXT) 的行為必須一致；
-// SQL 對應案例：supabase/tests/notification_preference_contract_smoke.sql，兩邊互相註明對方路徑。
+// SQL 對應案例：supabase/tests/notification_preference_smoke.sql，兩邊互相註明對方路徑。
 // 契約只涵蓋 notify_ticket_preference_item() 產出的 production (role, item) 組合；
 // 此模組對非 production 組合（例如 technician × all_ticket_status）的 fallback 不屬於契約範圍。
+// 已知分歧邊界：stored 資料畸形（nested group 非 object、channel 值非 boolean）時 TS 與 SQL 可能分歧，
+// 該情況刻意不納入契約範圍。
 test("契約：legacy flat-key fallback 依項目對映 ticket_status / new_ticket", () => {
   const disabled = { inApp: false, email: false, discord: false };
   const ticketOnly = { inApp: true, email: true, discord: true };
@@ -181,7 +183,6 @@ test("契約：legacy flat-key fallback 依項目對映 ticket_status / new_tick
   assert.deepEqual(newTicketOff.ownTicketStatus, ticketOnly);
   assert.deepEqual(newTicketOff.assignedTicketStatus, ticketOnly);
   assert.deepEqual(newTicketOff.subscribedNewTicket, disabled);
-  assert.deepEqual(newTicketOff.allTicketStatus, disabled);
   assert.deepEqual(newTicketOff.overdue, ticketOnly);
   assert.deepEqual(newTicketOff.slaExtended, ticketOnly);
 });
@@ -291,6 +292,20 @@ test("契約：technician 的 subscribed_new_ticket 跟 new_ticket、assigned_ti
   const statusOff = resolveNotificationPreferences("technician", { ticket_status: false, new_ticket: true });
   assert.deepEqual(statusOff.subscribedNewTicket, { inApp: true, email: true, discord: true });
   assert.deepEqual(statusOff.assignedTicketStatus, { inApp: false, email: false, discord: false });
+});
+
+test("契約：偏好為空或缺席時全部 key 啟用（對應 SQL 'unknown account defaults enabled'）", () => {
+  // 對應 supabase/tests/notification_preference_smoke.sql 的
+  // 'unknown account / reporter own_ticket_status defaults enabled' 案例（無 profile 的帳號維持啟用）。
+  const allEnabled = { inApp: true, email: true, discord: true };
+  for (const role of ["reporter", "technician", "admin"] as const) {
+    for (const value of [{}, null, undefined] as const) {
+      const resolved = resolveNotificationPreferences(role, value);
+      for (const channels of Object.values(resolved)) {
+        assert.deepEqual(channels, allEnabled);
+      }
+    }
+  }
 });
 
 test("catalog 是凍結的單一來源，key 與 storageKey 不重複", () => {

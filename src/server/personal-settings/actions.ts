@@ -301,7 +301,7 @@ export async function updateNotificationPreferences(data: {
 
     const preferences = mergeNotificationPreferences(profile?.notification_preferences, session.role, items);
 
-    // 只寫入目前角色的 nested key；其他角色的既有偏好保留不動。
+    // ownTicketStatus 一律寫入 reporter group（與目前角色無關）；其餘項目寫入目前角色的 nested key；其他角色的既有偏好保留不動。
     const { data: updatedProfile, error } = await session.supabase
       .from("profiles")
       .update({

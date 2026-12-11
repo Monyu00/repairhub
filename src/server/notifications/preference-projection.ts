@@ -39,7 +39,7 @@ export interface NotificationPreferenceCatalogEntry {
   readonly key: NotificationPreferenceKey;
   readonly storageKey: string;
   /** Which nested group owns the storage key. ownTicketStatus always lives in reporter. */
-  readonly group: "reporter" | "self";
+  readonly group: "reporter" | "currentRole";
   /** Role groups that see this item in the UI and may merge into it. */
   readonly visibleFor: readonly NotificationPreferenceGroup[];
   /** Which legacy flat key(s) back this item when no nested group exists yet. */
@@ -62,35 +62,35 @@ export const NOTIFICATION_PREFERENCE_CATALOG: readonly NotificationPreferenceCat
   catalogEntry({
     key: "assignedTicketStatus",
     storageKey: "assigned_ticket_status",
-    group: "self",
+    group: "currentRole",
     visibleFor: ["technician"],
     fallback: "ticketStatus",
   }),
   catalogEntry({
     key: "subscribedNewTicket",
     storageKey: "subscribed_new_ticket",
-    group: "self",
+    group: "currentRole",
     visibleFor: ["technician"],
     fallback: "newTicket",
   }),
   catalogEntry({
     key: "allTicketStatus",
     storageKey: "all_ticket_status",
-    group: "self",
+    group: "currentRole",
     visibleFor: ["admin"],
     fallback: "ticketStatusAndNewTicket",
   }),
   catalogEntry({
     key: "overdue",
     storageKey: "overdue",
-    group: "self",
+    group: "currentRole",
     visibleFor: ["admin"],
     fallback: "ticketStatus",
   }),
   catalogEntry({
     key: "slaExtended",
     storageKey: "sla_extended",
-    group: "self",
+    group: "currentRole",
     visibleFor: ["admin"],
     fallback: "ticketStatus",
   }),
@@ -144,7 +144,7 @@ export function resolveNotificationPreferences(
   role: NotificationPreferenceRole,
   value: unknown,
 ): NotificationPreferences {
-  const raw = (value ?? {}) as Record<string, unknown>;
+  const raw = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
   const legacy = {
     ticketStatus: raw.ticket_status !== false,
     newTicket: raw.new_ticket !== false,

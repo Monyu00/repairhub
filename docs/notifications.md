@@ -102,7 +102,7 @@ npx --yes deno check --frozen-lockfile supabase/functions/send-ticket-email/inde
 SQL integration smoke check 位於 `supabase/tests/notification_foundation_smoke.sql`。它會建立暫時 fixture、執行檢查後 `ROLLBACK`；只可在 disposable DB 或已確認可安全交易的環境執行。
 Retry 行為的 SQL integration smoke check 位於 `supabase/tests/notification_retry_smoke.sql`，同樣會在交易內驗證 claim、attempt limit 與 cron scheduling 後 `ROLLBACK`。
 新 Ticket 收件人篩選的 SQL integration smoke check 位於 `supabase/tests/new_ticket_notification_smoke.sql`，會在交易內驗證 readiness gate、active/subscribed Technician 篩選與 delivery 去重後 `ROLLBACK`。
-Role/channel 偏好與 status eligibility 的 SQL smoke check 位於 `supabase/tests/role_channel_notification_preferences_smoke.sql`，會在交易內驗證 nested override、legacy fallback 與 role/channel eligibility 後 `ROLLBACK`。
+Role/channel 偏好與 status eligibility 的 SQL smoke check 位於 `supabase/tests/role_channel_notification_preferences_smoke.sql`，會在交易內驗證 nested override、legacy fallback 與 role/channel eligibility 後 `ROLLBACK`；偏好投影（preference projection）的 TS↔SQL 對拍案例併入 `supabase/tests/notification_preference_smoke.sql`，於同一交易內驗證 legacy fallback、nested key 缺漏與 own_ticket_status reporter-group 語意後 `ROLLBACK`。
 Role-aware claim/assignment 的 SQL smoke check 位於 `supabase/tests/role_aware_ticket_notifications_smoke.sql`，會在交易內驗證 event 語意、三通道收件、recipient role 與 claim RPC 後 `ROLLBACK`。
 社交通知的 Sandbox/DB smoke 位於 `supabase/tests/notification_social_queue_smoke.sql`、`supabase/tests/notification_social_ticket_status_smoke.sql`、`supabase/tests/social_webhook_binding_smoke.sql`；執行時需先套 #210/#211 migration，再於同一 transaction 後 `ROLLBACK`。Edge Function 測試：
 
