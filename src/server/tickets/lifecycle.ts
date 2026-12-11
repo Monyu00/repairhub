@@ -164,11 +164,11 @@ async function updateTicketStatus(
   supabase: SupabaseClient<Database>,
   ticketId: string,
   payload: Database["public"]["Tables"]["tickets"]["Update"],
-  previousStatus: TicketStatus | null,
+  previousStatus: TicketStatus,
   failure: TransitionFailure,
 ): Promise<TransitionFailure | null> {
   const query = supabase.from("tickets").update(payload, { count: "exact" }).eq("id", ticketId);
-  const { count, error } = previousStatus ? await query.eq("status", previousStatus) : await query;
+  const { count, error } = await query.eq("status", previousStatus);
 
   if (error) {
     console.error("Failed to update Ticket status:", error);
@@ -747,7 +747,7 @@ const transitionDefinitions: TransitionDefinitions = {
       return transitionFailure(decision);
     },
     mutate: async ({ actor, currentStatus, payload, supabase, ticketId, ticket }) => {
-      const updateFailure = await updateTicketStatus(supabase, ticketId, { status: "cancelled" }, null, {
+      const updateFailure = await updateTicketStatus(supabase, ticketId, { status: "cancelled" }, currentStatus, {
         error: "取消單據失敗",
         code: "DATABASE_ERROR",
       });
