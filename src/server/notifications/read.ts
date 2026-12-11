@@ -1,22 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { type InAppTicketNotificationEvent, isInAppTicketNotificationEvent } from "@/lib/notifications/ticket-events";
 import type { Database } from "@/lib/supabase/database.types";
 
 export type NotificationReadAdapter = SupabaseClient<Database>;
 
-const EVENT_TYPES = [
-  "new_ticket",
-  "assigned",
-  "pending",
-  "in_progress",
-  "completed",
-  "closed",
-  "cancelled",
-  "ticket_overdue",
-  "ticket_sla_extended",
-] as const;
-
-export type NotificationEventType = (typeof EVENT_TYPES)[number];
+export type NotificationEventType = InAppTicketNotificationEvent;
 
 export interface NotificationTicketSummary {
   category: string;
@@ -53,7 +42,7 @@ function parseNotification(row: unknown): NotificationItem | null {
     typeof value.id !== "string" ||
     typeof value.ticket_id !== "string" ||
     typeof value.event_type !== "string" ||
-    !EVENT_TYPES.includes(value.event_type as NotificationEventType) ||
+    !isInAppTicketNotificationEvent(value.event_type) ||
     typeof value.is_read !== "boolean" ||
     typeof value.created_at !== "string"
   ) {
