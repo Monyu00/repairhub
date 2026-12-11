@@ -7,7 +7,11 @@ import { rollbackTicketPhotos, storeTicketPhotos } from "@/lib/storage/ticket-ph
 import type { Database } from "@/lib/supabase/database.types";
 import type { AuthenticatedUser } from "@/server/auth";
 
-import { getTicketTransitionCapability } from "./capabilities";
+import {
+  getReporterTransitionCapability,
+  getTicketTransitionCapability,
+  type ReporterTransitionActor,
+} from "./capabilities";
 
 export type TicketStatus = Database["public"]["Enums"]["ticket_status"];
 
@@ -95,6 +99,16 @@ function staffUserId(actor: ActorContext): string {
 
 function reporterEmailMatches(ticketEmail: string | null, actorEmail?: string) {
   return Boolean(ticketEmail && actorEmail && ticketEmail.toLowerCase() === actorEmail.trim().toLowerCase());
+}
+
+function reporterTransitionActor(actor: ActorContext, ticketEmail: string | null): ReporterTransitionActor {
+  if (actor.type === "admin" || actor.type === "technician") {
+    return { role: actor.type, userId: actor.userId };
+  }
+  if (actor.type === "reporter") {
+    return { role: "reporter", emailMatches: reporterEmailMatches(ticketEmail, actor.email) };
+  }
+  return { role: "reporter", emailMatches: false };
 }
 
 export type CreateTicketFieldKey =
@@ -549,22 +563,17 @@ export async function transitionTicket(
     }
 
     case "confirm_fix": {
-      if (currentStatus !== "completed") {
+      const decision = getReporterTransitionCapability(
+        { status: currentStatus },
+        reporterTransitionActor(actor, ticket.reporter_email),
+        "confirmFix",
+      );
+      if (!decision.enabled) {
         return {
           success: false,
-          error: "僅已完工的報修單可進行確認結案",
-          code: "INVALID_PREVIOUS_STATUS",
+          error: decision.transitionError,
+          code: decision.errorCode,
         };
-      }
-
-      if (actor.type === "reporter") {
-        if (!reporterEmailMatches(ticket.reporter_email, actor.email)) {
-          return {
-            success: false,
-            error: "電子郵件不符，無法操作此報修單",
-            code: "UNAUTHORIZED",
-          };
-        }
       }
 
       if (options.rating != null) {
@@ -633,11 +642,17 @@ export async function transitionTicket(
     }
 
     case "reopen": {
-      if (currentStatus !== "completed") {
+      const decision = getReporterTransitionCapability(
+        { status: currentStatus },
+        reporterTransitionActor(actor, ticket.reporter_email),
+        "reopen",
+      );
+
+      if (decision.errorCode === "INVALID_PREVIOUS_STATUS") {
         return {
           success: false,
-          error: "僅已完工的報修單可重新開啟工單",
-          code: "INVALID_PREVIOUS_STATUS",
+          error: decision.transitionError,
+          code: decision.errorCode,
         };
       }
 
@@ -649,14 +664,12 @@ export async function transitionTicket(
         };
       }
 
-      if (actor.type === "reporter") {
-        if (!reporterEmailMatches(ticket.reporter_email, actor.email)) {
-          return {
-            success: false,
-            error: "電子郵件不符，無法操作此報修單",
-            code: "UNAUTHORIZED",
-          };
-        }
+      if (!decision.enabled) {
+        return {
+          success: false,
+          error: decision.transitionError,
+          code: decision.errorCode,
+        };
       }
 
       const { error: updateError } = await supabase

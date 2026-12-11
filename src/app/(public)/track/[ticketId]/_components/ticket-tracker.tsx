@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { formatDateOnly } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
+import type { ReporterTransitionDecision } from "@/server/tickets/capabilities";
 import type { TicketDetail } from "@/server/tickets/detail";
 
 import { ReporterActions } from "./reporter-actions";
@@ -20,9 +21,10 @@ import { TicketSearch } from "./ticket-search";
 
 interface TicketTrackerProps {
   detail: TicketDetail;
+  reporterActions: Record<"confirmFix" | "reopen", ReporterTransitionDecision>;
 }
 
-export function TicketTracker({ detail }: TicketTrackerProps) {
+export function TicketTracker({ detail, reporterActions }: TicketTrackerProps) {
   const router = useRouter();
   const { ticket, photos, notes } = detail;
   const isClosedOrCompleted = ticket.status === "completed" || ticket.status === "closed";
@@ -68,10 +70,14 @@ export function TicketTracker({ detail }: TicketTrackerProps) {
             </div>
           )}
 
-          {/* Reporter verification & actions – only when completed */}
-          {ticket.status === "completed" && (
+          {/* Reporter verification & actions – exposed only when the shared capability permits an identity check */}
+          {(reporterActions.confirmFix.identityRequired || reporterActions.reopen.identityRequired) && (
             <div className="p-5 sm:p-6">
-              <ReporterActions ticketId={ticket.id} />
+              <ReporterActions
+                ticketId={ticket.id}
+                canConfirmFix={reporterActions.confirmFix.identityRequired || reporterActions.confirmFix.enabled}
+                canReopen={reporterActions.reopen.identityRequired || reporterActions.reopen.enabled}
+              />
             </div>
           )}
 

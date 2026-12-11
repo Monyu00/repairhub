@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { AuthenticatedUser } from "@/server/auth";
 
-import { getTicketTransitionCapability } from "./capabilities";
+import { getReporterTransitionCapability, getTicketTransitionCapability } from "./capabilities";
 import { actorFromAuthUser, type TransitionTicketOptions, transitionTicket } from "./lifecycle";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -30,6 +30,15 @@ const transitionCases = [
     actor: { type: "user", userId: "user-1" },
     viewer: { role: null, userId: "user-1" },
   },
+] as const;
+
+const reporterTransitionCases = [
+  { actor: { type: "reporter", email: "reporter@example.com" }, emailMatches: true },
+  { actor: { type: "reporter", email: "other@example.com" }, emailMatches: false },
+  { actor: { type: "admin", userId: "admin-1" }, emailMatches: null },
+  { actor: { type: "technician", userId: "technician-1" }, emailMatches: null },
+  { actor: { type: "user", userId: "user-1" }, emailMatches: false },
+  { actor: { type: "system" }, emailMatches: false },
 ] as const;
 
 test("actorFromAuthUser keeps a missing role unprivileged", () => {
@@ -258,6 +267,83 @@ test("Admin assign rejects an inactive technician before mutation", async () => 
     code: "VALIDATION_FAILED",
   });
   assert.equal(mutationCalled, false);
+});
+
+test("Reporter transition lifecycle outcomes match capabilities for every actor and Ticket status", async () => {
+  const transitions = [
+    {
+      transition: "confirm_fix" as const,
+      payload: { transition: "confirm_fix" as const },
+      capability: "confirmFix" as const,
+    },
+    {
+      transition: "reopen" as const,
+      payload: { transition: "reopen" as const, feedback: "問題仍在" },
+      capability: "reopen" as const,
+    },
+  ];
+
+  for (const { transition, payload, capability } of transitions) {
+    for (const status of statuses) {
+      for (const { actor, emailMatches } of reporterTransitionCases) {
+        const state = { mutationCalled: false, noteInserted: false };
+        const supabase = {
+          from: (table: string) => {
+            if (table === "tickets") {
+              return {
+                select: () => ({
+                  eq: () => ({
+                    maybeSingle: async () => ({
+                      data: {
+                        id: "ticket-1",
+                        status,
+                        assigned_to: "technician-1",
+                        reporter_email: "reporter@example.com",
+                      },
+                      error: null,
+                    }),
+                  }),
+                }),
+                update: () => {
+                  state.mutationCalled = true;
+                  return { eq: () => ({ eq: async () => ({ error: null }) }) };
+                },
+              };
+            }
+            if (table === "ticket_notes") {
+              return {
+                insert: async () => {
+                  state.noteInserted = true;
+                  return { error: null };
+                },
+              };
+            }
+            throw new Error(`Unexpected table: ${table}`);
+          },
+        } as unknown as SupabaseClient<Database>;
+        const capabilityActor =
+          actor.type === "admin" || actor.type === "technician"
+            ? { role: actor.type, userId: actor.userId }
+            : { role: "reporter" as const, emailMatches };
+        const decision = getReporterTransitionCapability({ status }, capabilityActor, capability);
+
+        const result = await transitionTicket(supabase, {
+          ticketId: "ticket-1",
+          actor,
+          skipRevalidation: true,
+          ...payload,
+        } as TransitionTicketOptions);
+
+        assert.equal(result.success, decision.enabled);
+        assert.equal(state.mutationCalled, decision.enabled);
+        assert.equal(state.noteInserted, decision.enabled);
+        if (!decision.enabled && !result.success) {
+          assert.equal(result.error, decision.transitionError);
+          assert.equal(result.code, decision.errorCode);
+        }
+      }
+    }
+  }
 });
 
 test("Completion lifecycle preserves capability errors before photo validation", async () => {

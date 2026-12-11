@@ -28,6 +28,19 @@ export interface TicketDetailViewer {
   userId: string | null;
 }
 
+export type ReporterTransitionActor =
+  | { role: "reporter"; emailMatches: boolean | null }
+  | { role: "admin"; userId: string }
+  | { role: "technician"; userId: string };
+
+export type ReporterTransitionName = "confirmFix" | "reopen";
+
+export type ReporterTransitionFacts = Pick<TicketDetail["ticket"], "status">;
+
+export type ReporterTransitionDecision = TicketTransitionDecision & {
+  identityRequired: boolean;
+};
+
 export type TicketProgressNoteFacts = Pick<TicketDetail["ticket"], "assignedTo">;
 
 export type TicketTransitionFacts = Pick<TicketDetail["ticket"], "status" | "assignedTo">;
@@ -74,6 +87,45 @@ export function getProgressNoteCapability(
   const isAssignedTech = isAssignedTechnician(ticket, viewer);
 
   return capability(viewer.role === "admin" || isAssignedTech, "無權限為此單據新增進度備註");
+}
+
+export function getReporterTransitionCapability(
+  ticket: ReporterTransitionFacts,
+  actor: ReporterTransitionActor,
+  transition: ReporterTransitionName,
+): ReporterTransitionDecision {
+  const disabledReason =
+    transition === "confirmFix" ? "僅已完工的報修單可進行確認結案" : "僅已完工的報修單可重新開啟工單";
+
+  if (ticket.status !== "completed") {
+    return {
+      enabled: false,
+      disabledReason,
+      transitionError: disabledReason,
+      errorCode: "INVALID_PREVIOUS_STATUS",
+      identityRequired: false,
+    };
+  }
+
+  if (actor.role === "reporter" && actor.emailMatches !== true) {
+    const unverified = actor.emailMatches === null;
+
+    return {
+      enabled: false,
+      disabledReason: unverified ? "請輸入報修時使用的電子郵件" : "電子郵件不符，無法操作此報修單",
+      transitionError: "電子郵件不符，無法操作此報修單",
+      errorCode: "UNAUTHORIZED",
+      identityRequired: unverified,
+    };
+  }
+
+  return {
+    enabled: true,
+    disabledReason: null,
+    transitionError: null,
+    errorCode: null,
+    identityRequired: false,
+  };
 }
 
 export function getSlaExtensionCapability(

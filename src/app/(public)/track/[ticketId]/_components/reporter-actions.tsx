@@ -34,6 +34,8 @@ type ActionType = "confirm" | "reopen";
 
 interface ReporterActionsProps {
   ticketId: string;
+  canConfirmFix: boolean;
+  canReopen: boolean;
 }
 
 const RATING_LABELS: Record<number, string> = {
@@ -44,7 +46,7 @@ const RATING_LABELS: Record<number, string> = {
   5: "非常滿意",
 };
 
-export function ReporterActions({ ticketId }: ReporterActionsProps) {
+export function ReporterActions({ ticketId, canConfirmFix, canReopen }: ReporterActionsProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -163,11 +165,11 @@ export function ReporterActions({ ticketId }: ReporterActionsProps) {
         </div>
 
         <div className="flex gap-3">
-          <Button className="flex-1" onClick={() => openDialog("confirm")}>
+          <Button className="flex-1" onClick={() => openDialog("confirm")} disabled={!canConfirmFix}>
             <CheckCircle2Icon className="mr-1.5 size-4" />
             確認修復
           </Button>
-          <Button className="flex-1" variant="outline" onClick={() => openDialog("reopen")}>
+          <Button className="flex-1" variant="outline" onClick={() => openDialog("reopen")} disabled={!canReopen}>
             <RotateCcwIcon className="mr-1.5 size-4" />
             問題仍在
           </Button>

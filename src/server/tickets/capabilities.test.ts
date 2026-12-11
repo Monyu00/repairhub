@@ -1,4 +1,9 @@
-import { getProgressNoteCapability, getTicketDetailCapabilities, getTicketTransitionCapability } from "./capabilities";
+import {
+  getProgressNoteCapability,
+  getReporterTransitionCapability,
+  getTicketDetailCapabilities,
+  getTicketTransitionCapability,
+} from "./capabilities";
 import type { TicketDetail } from "./detail";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -314,6 +319,74 @@ test("Completion capability shares Ticket Detail policy and preserves error prec
       }
       assert.equal(decision.transitionError, expectedError);
       assert.equal(decision.errorCode, expectedCode);
+    }
+  }
+});
+
+test("Reporter transition capabilities cover every actor and Ticket status", () => {
+  const transitions = [
+    {
+      transition: "confirmFix" as const,
+      disabledReason: "僅已完工的報修單可進行確認結案",
+    },
+    {
+      transition: "reopen" as const,
+      disabledReason: "僅已完工的報修單可重新開啟工單",
+    },
+  ];
+  const actors = [
+    { role: "reporter" as const, emailMatches: true },
+    { role: "reporter" as const, emailMatches: false },
+    { role: "admin" as const, userId: "admin-1" },
+    { role: "technician" as const, userId: "technician-1" },
+  ];
+
+  for (const { transition, disabledReason } of transitions) {
+    for (const status of statuses) {
+      for (const actor of actors) {
+        const isCompleted = status === "completed";
+        const wrongEmail = actor.role === "reporter" && !actor.emailMatches;
+        const expected =
+          wrongEmail && isCompleted
+            ? {
+                enabled: false,
+                disabledReason: "電子郵件不符，無法操作此報修單",
+                transitionError: "電子郵件不符，無法操作此報修單",
+                errorCode: "UNAUTHORIZED",
+                identityRequired: false,
+              }
+            : {
+                enabled: isCompleted,
+                disabledReason: isCompleted ? null : disabledReason,
+                transitionError: isCompleted ? null : disabledReason,
+                errorCode: isCompleted ? null : "INVALID_PREVIOUS_STATUS",
+                identityRequired: false,
+              };
+
+        assert.deepEqual(getReporterTransitionCapability({ status }, actor, transition), expected);
+      }
+    }
+  }
+});
+
+test("Reporter transitions require unverified email identity only for an eligible Ticket", () => {
+  const disabledReasons = [
+    ["confirmFix", "僅已完工的報修單可進行確認結案"],
+    ["reopen", "僅已完工的報修單可重新開啟工單"],
+  ] as const;
+
+  for (const [transition, disabledReason] of disabledReasons) {
+    for (const status of statuses) {
+      assert.deepEqual(
+        getReporterTransitionCapability({ status }, { role: "reporter", emailMatches: null }, transition),
+        {
+          enabled: false,
+          disabledReason: status === "completed" ? "請輸入報修時使用的電子郵件" : disabledReason,
+          transitionError: status === "completed" ? "電子郵件不符，無法操作此報修單" : disabledReason,
+          errorCode: status === "completed" ? "UNAUTHORIZED" : "INVALID_PREVIOUS_STATUS",
+          identityRequired: status === "completed",
+        },
+      );
     }
   }
 });

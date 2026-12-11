@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getReporterTransitionCapability, type ReporterTransitionDecision } from "@/server/tickets/capabilities";
 import { getTicketDetail, resolvePublicTicketId } from "@/server/tickets/detail";
 
 import { TicketNotFound } from "./_components/ticket-not-found";
@@ -8,6 +9,13 @@ interface TrackPageProps {
   params: Promise<{
     ticketId: string;
   }>;
+}
+
+function reporterActionDecision(
+  detail: NonNullable<Awaited<ReturnType<typeof getTicketDetail>>>,
+  transition: "confirmFix" | "reopen",
+): ReporterTransitionDecision {
+  return getReporterTransitionCapability(detail.ticket, { role: "reporter", emailMatches: null }, transition);
 }
 
 export default async function TrackPage({ params }: TrackPageProps) {
@@ -23,5 +31,13 @@ export default async function TrackPage({ params }: TrackPageProps) {
 
   if (!detail) return <TicketNotFound ticketId={ticketId} />;
 
-  return <TicketTracker detail={detail} />;
+  return (
+    <TicketTracker
+      detail={detail}
+      reporterActions={{
+        confirmFix: reporterActionDecision(detail, "confirmFix"),
+        reopen: reporterActionDecision(detail, "reopen"),
+      }}
+    />
+  );
 }
