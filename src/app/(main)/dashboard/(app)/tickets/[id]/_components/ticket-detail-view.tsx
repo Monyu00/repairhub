@@ -4,9 +4,9 @@ import Link from "next/link";
 
 import { ArrowLeft } from "lucide-react";
 
-import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
+import { getTicketOverdueDays } from "@/lib/overdue-days";
 import { getTicketDetailCapabilities } from "@/server/tickets/capabilities";
 import type { TicketDetail } from "@/server/tickets/detail";
 

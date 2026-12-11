@@ -7,13 +7,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { ArrowUpDown, CheckCircle2, ChevronLeftIcon, ChevronRightIcon, ClipboardX } from "lucide-react";
 
-import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
+import { getTicketOverdueDays } from "@/lib/overdue-days";
 import type { TicketRecord } from "@/server/tickets/query";
 
 import { KanbanCard, KanbanClaimButton } from "./kanban-card";

@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 
 import { Calendar, ClipboardList, Loader2, User } from "lucide-react";
 
-import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { formatDateOnly } from "@/lib/formatters";
+import { getTicketOverdueDays } from "@/lib/overdue-days";
 
 import {
   type EquipmentRow,

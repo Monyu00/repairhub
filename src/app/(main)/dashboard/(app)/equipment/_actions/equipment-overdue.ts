@@ -1,4 +1,4 @@
-import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
+import { getTicketOverdueDays } from "@/lib/overdue-days";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
 import { getOverdueTicketProjection } from "@/server/tickets/overdue-projection";
 

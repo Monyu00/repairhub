@@ -2,12 +2,12 @@ import Link from "next/link";
 
 import { Calendar, CheckCircle2, Hand, Mail, MapPin, MessageSquare, Phone, User } from "lucide-react";
 
-import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
+import { getTicketOverdueDays } from "@/lib/overdue-days";
 import { cn } from "@/lib/utils";
 import type { TicketRecord } from "@/server/tickets/query";
 
