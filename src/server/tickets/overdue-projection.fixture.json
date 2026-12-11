@@ -1,0 +1,24 @@
+{
+  "$comment": "Overdue Ticket Projection contract fixture. Duplicated verbatim at src/server/tickets/overdue-projection.fixture.json (app) and supabase/functions/tests/overdue-projection.fixture.json (edge); keep both files byte-identical. App-side asserts statusEnteredAt; edge-side must not select or return status_entered_at.",
+  "status": "in_progress",
+  "completeState": {
+    "status_entered_at": "2026-12-02T15:59:00.000Z",
+    "sla_extension_deadline": "2026-12-20T23:59:00.000+08:00",
+    "sla_extension_reason": "等待零件",
+    "sla_extension_handler": "技師 A",
+    "sla_extension_updated_at": "2026-12-03T00:00:00.000Z"
+  },
+  "expectedSlaExtension": {
+    "deadline": "2026-12-20T23:59:00.000+08:00",
+    "reason": "等待零件",
+    "handlerName": "技師 A",
+    "updatedAt": "2026-12-03T00:00:00.000Z"
+  },
+  "slaExtensionRequiredFields": [
+    "sla_extension_deadline",
+    "sla_extension_reason",
+    "sla_extension_handler",
+    "sla_extension_updated_at"
+  ],
+  "malformedRawStates": [null, "invalid", [], [null]]
+}
