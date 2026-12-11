@@ -3,8 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getApplicationDateKey } from "@/lib/formatters";
 import type { Database } from "@/lib/supabase/database.types";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
-import type { TicketRecord, ViewerContext } from "@/server/tickets/query";
-import { queryTickets } from "@/server/tickets/query";
+import { queryTickets, type TicketRecord, type ViewerContext } from "@/server/tickets/query";
+import { getTechnicianCategoryIds } from "@/server/tickets/read";
 
 export interface DashboardSummary {
   pendingCount: number;
@@ -78,17 +78,12 @@ async function fetchDashboardSummary(
 
   let categoryIds: string[] | undefined;
   if (!isAdmin) {
-    const { data, error } = await supabase
-      .from("technician_categories")
-      .select("category_id")
-      .eq("technician_id", viewerContext.userId as string);
-
-    if (error) {
-      console.error("Dashboard technician categories failed:", error);
+    const technicianCategoryIds = await getTechnicianCategoryIds(supabase, { viewerContext });
+    if (!technicianCategoryIds) {
       return EMPTY_DASHBOARD_SUMMARY;
     }
 
-    categoryIds = (data ?? []).map((row) => row.category_id);
+    categoryIds = technicianCategoryIds;
   }
 
   const assignedTo = isAdmin ? undefined : (viewerContext.userId ?? undefined);

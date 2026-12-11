@@ -78,6 +78,10 @@ _Avoid_: Type, kind, tag
 The read model of Pending Tickets in Categories a Technician subscribes to; it is the source of the Kanban Board's Pending column.
 _Avoid_: Pending list, work queue, realtime queue
 
+**Queue Eligibility** (佇列資格):
+The judgment of whether one Ticket belongs to a Technician's **Technician Queue**: the Ticket is Pending and its Category is one of that Technician's **Technician Category** entries.
+_Avoid_: queue filter, claimable check, eligibility check
+
 **Technician Category** (負責報修類別):
 A Category that a Technician declares as part of their repair focus. Admins can see it when assigning, but may still assign outside it.
 _Avoid_: Subscription, authorization, permission
