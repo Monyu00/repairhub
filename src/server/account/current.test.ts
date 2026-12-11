@@ -1,4 +1,4 @@
-import { resolveNotificationPreferences } from "../personal-settings/input";
+import { resolveNotificationPreferences } from "../notifications/preference-projection";
 import { readCurrentAccount } from "./current";
 import assert from "node:assert/strict";
 import test from "node:test";
