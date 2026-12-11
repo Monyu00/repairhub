@@ -7,7 +7,13 @@ import {
   TICKET_NOTIFICATION_EVENTS,
 } from "./ticket-events";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+
+// Shared with the edge suite (supabase/functions/tests/event-catalog-test.ts); both read this one file.
+const fixture = JSON.parse(
+  readFileSync(new URL("../../../tests/fixtures/ticket-events.fixture.json", import.meta.url), "utf8"),
+) as { events: { id: string; inApp: boolean }[] };
 
 test("catalog lists every ticket event exactly once", () => {
   assert.deepEqual(TICKET_NOTIFICATION_EVENTS, [
@@ -67,4 +73,34 @@ test("every in-app event has the frozen bell label", () => {
     ticket_sla_extended: "維修期限延長通知",
   });
   assert.deepEqual(Object.keys(TICKET_EVENT_LABELS).sort(), [...IN_APP_TICKET_EVENTS].sort());
+});
+
+test("app catalog matches the shared Ticket Event fixture", () => {
+  const fixtureIds = fixture.events.map((event) => event.id);
+  assert.deepEqual(
+    [...TICKET_NOTIFICATION_EVENTS],
+    fixtureIds,
+    "app TICKET_NOTIFICATION_EVENTS drifted from tests/fixtures/ticket-events.fixture.json; edge reads the same fixture",
+  );
+
+  const fixtureInApp = fixture.events.filter((event) => event.inApp).map((event) => event.id);
+  assert.deepEqual(
+    [...IN_APP_TICKET_EVENTS],
+    fixtureInApp,
+    "app in-app subset drifted from the fixture inApp bits; edge does not carry inApp bits",
+  );
+
+  for (const event of fixture.events) {
+    assert.equal(
+      TICKET_EVENT_IN_APP[event.id as keyof typeof TICKET_EVENT_IN_APP],
+      event.inApp,
+      `app TICKET_EVENT_IN_APP.${event.id} drifted from the fixture inApp bit`,
+    );
+  }
+
+  assert.deepEqual(
+    Object.keys(TICKET_EVENT_LABELS).sort(),
+    [...fixtureInApp].sort(),
+    "app bell labels must cover exactly the fixture inApp set",
+  );
 });

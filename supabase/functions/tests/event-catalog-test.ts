@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import {
   getTicketEmailCopy,
@@ -8,6 +10,11 @@ import {
   TICKET_NOTIFICATION_EVENTS,
   ticketStatusLabel,
 } from "../_shared/delivery/events.ts";
+
+// Shared with the app suite (src/lib/notifications/ticket-events.test.ts); both read this one file. Run with --allow-read.
+const fixture = JSON.parse(
+  readFileSync(fileURLToPath(new URL("../../../tests/fixtures/ticket-events.fixture.json", import.meta.url)), "utf8"),
+) as { events: { id: string; inApp: boolean }[] };
 
 test("exposes exactly the ten Ticket Notification Events", () => {
   assert.deepEqual([...TICKET_NOTIFICATION_EVENTS], [
@@ -22,6 +29,15 @@ test("exposes exactly the ten Ticket Notification Events", () => {
     "ticket_overdue",
     "ticket_sla_extended",
   ]);
+});
+
+test("edge catalog matches the shared Ticket Event fixture", () => {
+  const fixtureIds = fixture.events.map((event) => event.id);
+  assert.deepEqual(
+    [...TICKET_NOTIFICATION_EVENTS],
+    fixtureIds,
+    "edge TICKET_NOTIFICATION_EVENTS drifted from tests/fixtures/ticket-events.fixture.json; app reads the same fixture",
+  );
 });
 
 test("guards Ticket Notification Event identity", () => {
