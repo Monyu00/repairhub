@@ -13,7 +13,7 @@ const TAIPEI_DATE = new Intl.DateTimeFormat("en-CA", {
   month: "2-digit",
   day: "2-digit",
 });
-const DAY_IN_UTC_DAYS = 86_400_000;
+const MS_PER_DAY = 86_400_000;
 const OVERDUE_THRESHOLDS: Record<TicketStatus, number> = {
   pending: 3,
   in_progress: 7,
@@ -28,11 +28,12 @@ function taipeiDay(value: string | Date): number | null {
 
   const [year, month, day] = TAIPEI_DATE.format(instant).split("-").map(Number);
 
-  return year && month && day ? Date.UTC(year, month - 1, day) / DAY_IN_UTC_DAYS : null;
+  return year && month && day ? Date.UTC(year, month - 1, day) / MS_PER_DAY : null;
 }
 
 export function getTicketOverdueDays(ticket: TicketOverdueFacts, reference: Date = new Date()): number | null {
   const deadline = ticket.slaExtension ? taipeiDay(ticket.slaExtension.deadline) : null;
+  if (ticket.slaExtension && deadline === null) return null;
   const today = taipeiDay(reference);
   if (today === null) return null;
 

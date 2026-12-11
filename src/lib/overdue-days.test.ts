@@ -76,3 +76,18 @@ test("getTicketOverdueDays is null for missing or malformed timing inputs", () =
     null,
   );
 });
+
+test("getTicketOverdueDays fails closed when an SLA Extension deadline is unparseable", () => {
+  const ticket = {
+    status: "in_progress" as const,
+    statusEnteredAt: "2026-11-01T00:00:00+08:00",
+    slaExtension: {
+      deadline: "not-a-date",
+      reason: "等待零件",
+      handlerName: "00000000-0000-4000-8000-000000000003",
+      updatedAt: "2026-12-03T00:00:00+08:00",
+    },
+  };
+
+  assert.equal(getTicketOverdueDays(ticket, new Date("2026-12-20T00:00:00+08:00")), null);
+});
