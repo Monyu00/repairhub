@@ -2,12 +2,12 @@ import Link from "next/link";
 
 import { ArrowRight, Inbox } from "lucide-react";
 
-import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia } from "@/components/ui/empty";
 import { formatShortDateTime, formatTicketLocation } from "@/lib/formatters";
+import { getTicketOverdueDays } from "@/lib/overdue-days";
 import type { TicketRecord } from "@/server/tickets/query";
 
 interface DashboardOpenQueueProps {

@@ -5,9 +5,9 @@ import Link from "next/link";
 import { type ColumnDef, columnVisibilityFeature, tableFeatures } from "@tanstack/react-table";
 import { Mail, Phone, User } from "lucide-react";
 
-import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { formatTicketDate } from "@/lib/formatters";
+import { getTicketOverdueDays } from "@/lib/overdue-days";
 
 import type { TicketRecord } from "./ticket-types";
 

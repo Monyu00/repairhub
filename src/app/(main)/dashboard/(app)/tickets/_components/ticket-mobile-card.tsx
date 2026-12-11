@@ -2,10 +2,10 @@ import Link from "next/link";
 
 import { Calendar, Mail, MapPin, Phone, User } from "lucide-react";
 
-import { getTicketOverdueDays } from "@/components/tickets/ticket-status";
 import { TicketStatusBadge } from "@/components/tickets/ticket-status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatTicketDate, formatTicketLocation } from "@/lib/formatters";
+import { getTicketOverdueDays } from "@/lib/overdue-days";
 import type { TicketRecord } from "@/server/tickets/query";
 
 interface TicketMobileCardProps {
