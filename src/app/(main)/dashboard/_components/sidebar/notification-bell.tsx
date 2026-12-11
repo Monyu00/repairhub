@@ -17,25 +17,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { formatShortDateTime } from "@/lib/formatters";
+import { TICKET_EVENT_LABELS } from "@/lib/notifications/ticket-events";
 import { cn } from "@/lib/utils";
 import { markAllNotificationsRead, markNotificationRead } from "@/server/notifications/actions";
-import type { NotificationEventType, NotificationItem, NotificationsResult } from "@/server/notifications/read";
+import type { NotificationItem, NotificationsResult } from "@/server/notifications/read";
 
 interface NotificationBellProps {
   result: NotificationsResult;
 }
-
-const NOTIFICATION_LABELS: Record<NotificationEventType, string> = {
-  new_ticket: "新報修單",
-  assigned: "已指派",
-  pending: "退回待處理",
-  in_progress: "維修中",
-  completed: "已完工",
-  closed: "已結案",
-  cancelled: "已取消",
-  ticket_overdue: "逾期通知",
-  ticket_sla_extended: "維修期限延長通知",
-};
 
 export function NotificationBell({ result }: NotificationBellProps) {
   const [error, setError] = useState<string | null>(null);
@@ -124,7 +113,7 @@ export function NotificationBell({ result }: NotificationBellProps) {
                           )}
                         />
                         <span className="min-w-0 truncate font-medium">
-                          {NOTIFICATION_LABELS[notification.eventType]}
+                          {TICKET_EVENT_LABELS[notification.eventType]}
                           {notification.ticket ? ` #${notification.ticketId.slice(0, 8)}` : ""}
                         </span>
                       </span>
