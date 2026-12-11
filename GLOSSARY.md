@@ -217,7 +217,7 @@ An admin manually designating a specific technician to handle a ticket. Unlike a
 _Avoid_: Dispatch, delegate, allocate
 
 **Closure**:
-The final resolution of a ticket. Happens when the reporter confirms the repair is satisfactory, or automatically after 7 days of no response following completion.
+The final resolution of a ticket. Happens when the reporter confirms the repair is satisfactory, or automatically after 7 days of no response following completion; an Admin or Technician may also confirm on the reporter's behalf.
 _Avoid_: Resolution, completion (completion means repair is done, not that the ticket is closed)
 
 **Reopen**:
