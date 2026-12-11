@@ -11,7 +11,8 @@ import {
   ticketStatusLabel,
 } from "../_shared/delivery/events.ts";
 
-// Shared with the app suite (src/lib/notifications/ticket-events.test.ts); both read this one file. Run with --allow-read.
+// Shared with the app suite (src/lib/notifications/ticket-events.test.ts); both read this one file.
+// Requires deno's --allow-read.
 const fixture = JSON.parse(
   readFileSync(fileURLToPath(new URL("../../../tests/fixtures/ticket-events.fixture.json", import.meta.url)), "utf8"),
 ) as { events: { id: string; inApp: boolean }[] };
@@ -36,7 +37,7 @@ test("edge catalog matches the shared Ticket Event fixture", () => {
   assert.deepEqual(
     [...TICKET_NOTIFICATION_EVENTS],
     fixtureIds,
-    "edge TICKET_NOTIFICATION_EVENTS drifted from tests/fixtures/ticket-events.fixture.json; app reads the same fixture",
+    "edge TICKET_NOTIFICATION_EVENTS drifted from tests/fixtures/ticket-events.fixture.json",
   );
 });
 
@@ -87,7 +88,8 @@ test("labels Ticket status for Email with an unknown-status fallback", () => {
 });
 
 test("resolves role-aware Email subjects for every supported combination", () => {
-  const cases: readonly [Parameters<typeof getTicketEmailCopy>[0], Parameters<typeof getTicketEmailCopy>[1], string][] = [
+  type EmailCopyTarget = Parameters<typeof getTicketEmailCopy>;
+  const cases: readonly [EmailCopyTarget[0], EmailCopyTarget[1], string][] = [
     ["new_ticket", "technician", "【南臺校園維修通報系統】新報修案件 #12345678：空調"],
     ["new_ticket", "admin", "【南臺校園維修通報系統】新報修案件 #12345678：空調"],
     ["report_submitted", "reporter", "【南臺校園維修通報系統】報修已收到 #12345678"],
@@ -123,7 +125,8 @@ test("keeps the completion guidance only for the Reporter", () => {
 });
 
 test("fails closed for unsupported event and recipient-role combinations", () => {
-  const unsupported: readonly [Parameters<typeof getTicketEmailCopy>[0], Parameters<typeof getTicketEmailCopy>[1]][] = [
+  type EmailCopyTarget = Parameters<typeof getTicketEmailCopy>;
+  const unsupported: readonly [EmailCopyTarget[0], EmailCopyTarget[1]][] = [
     ["new_ticket", "reporter"],
     ["report_submitted", "technician"],
     ["report_submitted", "admin"],

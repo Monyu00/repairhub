@@ -9,10 +9,11 @@ import {
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 
 // Shared with the edge suite (supabase/functions/tests/event-catalog-test.ts); both read this one file.
 const fixture = JSON.parse(
-  readFileSync(new URL("../../../tests/fixtures/ticket-events.fixture.json", import.meta.url), "utf8"),
+  readFileSync(fileURLToPath(new URL("../../../tests/fixtures/ticket-events.fixture.json", import.meta.url)), "utf8"),
 ) as { events: { id: string; inApp: boolean }[] };
 
 test("catalog lists every ticket event exactly once", () => {
@@ -80,7 +81,7 @@ test("app catalog matches the shared Ticket Event fixture", () => {
   assert.deepEqual(
     [...TICKET_NOTIFICATION_EVENTS],
     fixtureIds,
-    "app TICKET_NOTIFICATION_EVENTS drifted from tests/fixtures/ticket-events.fixture.json; edge reads the same fixture",
+    "app TICKET_NOTIFICATION_EVENTS drifted from tests/fixtures/ticket-events.fixture.json",
   );
 
   const fixtureInApp = fixture.events.filter((event) => event.inApp).map((event) => event.id);

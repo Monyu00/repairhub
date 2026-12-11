@@ -118,4 +118,5 @@ npx tsx --test src/lib/notifications/ticket-events.test.ts
 ```
 
 兩側測試皆以 fs 讀取 repo 根層的 `tests/fixtures/ticket-events.fixture.json`（event ids + inApp 位元）；label/subject/顏色不進 fixture。
+根層 `tests/fixtures/` 是跨 runtime（app/edge）共享 fixture 的例外目錄；其餘測試仍依 AGENTS.md 共位於來源旁。
 ```
