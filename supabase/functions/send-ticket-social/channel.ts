@@ -1,4 +1,4 @@
-import type { TicketNotificationEvent } from "../_shared/delivery/events.ts";
+import { TICKET_EVENT_DISCORD_PRESENTATION, type TicketNotificationEvent } from "../_shared/delivery/events.ts";
 import {
   type ClaimedDelivery,
   type DeliveryChannel,
@@ -7,19 +7,6 @@ import {
   DeliverySendError,
 } from "../_shared/delivery/execution.ts";
 import { getOverdueDays } from "../_shared/delivery/overdue-days.ts";
-
-const STATUS_PRESENTATIONS: Record<TicketNotificationEvent, { label: string; color: number }> = {
-  new_ticket: { label: "待處理", color: 0xf59e0b },
-  report_submitted: { label: "待處理", color: 0xf59e0b },
-  assigned: { label: "已指派", color: 0x3b82f6 },
-  pending: { label: "退回待處理", color: 0xf97316 },
-  in_progress: { label: "維修中", color: 0x14b8a6 },
-  completed: { label: "已完工", color: 0x22c55e },
-  closed: { label: "已結案", color: 0x6b7280 },
-  cancelled: { label: "已取消", color: 0xef4444 },
-  ticket_overdue: { label: "逾期報修", color: 0xdc2626 },
-  ticket_sla_extended: { label: "維修期限延長", color: 0x8b5cf6 },
-};
 
 export interface ClaimedSocialDelivery extends ClaimedDelivery {
   targetFingerprint: string;
@@ -83,7 +70,7 @@ function renderDiscordEmbed(
   const overdueDays = eventType === "ticket_overdue"
     ? getOverdueDays(ticket.updatedAt, new Date(), !!ticket.slaExtension)
     : null;
-  const presentation = STATUS_PRESENTATIONS[eventType];
+  const presentation = TICKET_EVENT_DISCORD_PRESENTATION[eventType];
 
   return {
     title: `${presentation.label} · #${ticket.ticketId.slice(0, 8)}`,

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { TicketNotificationEvent } from "../_shared/delivery/events.ts";
+import { type TicketNotificationEvent, ticketStatusLabel } from "../_shared/delivery/events.ts";
 import {
   type ClaimedEmailDelivery,
   createEmailChannel,
   type TicketEmailDisplayData,
 } from "../send-ticket-email/channel.ts";
-import { type EmailRecipientRole, renderTicketEmail, ticketStatusLabel } from "../send-ticket-email/templates.ts";
+import { type EmailRecipientRole, renderTicketEmail } from "../send-ticket-email/templates.ts";
 
 const TICKET_ID = "12345678-1234-1234-1234-123456789abc";
 const TRACKING_URL = `https://repairhub.monyu.dev/track/${TICKET_ID}`;
