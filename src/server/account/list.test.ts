@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
 
-import { resolveNotificationPreferences } from "../personal-settings/input";
+import { resolveNotificationPreferences } from "../notifications/preference-projection";
 import { type AccountListAdapter, createSupabaseAccountListAdapter, readAccountList } from "./list";
 import assert from "node:assert/strict";
 import test from "node:test";
