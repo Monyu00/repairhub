@@ -4,7 +4,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import type { AuthenticatedUser } from "@/server/auth";
 
 import { getReporterTransitionCapability, getTicketTransitionCapability } from "./capabilities";
-import { actorFromAuthUser, type TransitionTicketOptions, transitionTicket } from "./lifecycle";
+import { type ActorContext, actorFromAuthUser, type TransitionTicketOptions, transitionTicket } from "./lifecycle";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -23,10 +23,6 @@ const transitionCases = [
     viewer: { role: "technician", userId: "technician-2" },
   },
   {
-    actor: { type: "system" },
-    viewer: { role: null, userId: null },
-  },
-  {
     actor: { type: "user", userId: "user-1" },
     viewer: { role: null, userId: "user-1" },
   },
@@ -38,13 +34,20 @@ const reporterTransitionCases = [
   { actor: { type: "admin", userId: "admin-1" }, emailMatches: null },
   { actor: { type: "technician", userId: "technician-1" }, emailMatches: null },
   { actor: { type: "user", userId: "user-1" }, emailMatches: false },
-  { actor: { type: "system" }, emailMatches: false },
 ] as const;
 
 test("actorFromAuthUser keeps a missing role unprivileged", () => {
   const actor = actorFromAuthUser({ role: null, userId: "user-1", displayName: null } as AuthenticatedUser);
 
   assert.deepEqual(actor, { type: "user", userId: "user-1", displayName: undefined });
+});
+
+test("system actor is removed from the transition actor contract", () => {
+  const systemActor: ActorContext =
+    // @ts-expect-error system actor was removed
+    { type: "system" };
+
+  assert.equal(systemActor.type, "system");
 });
 
 test("claim transition returns the pending to in_progress contract", async () => {
@@ -283,7 +286,7 @@ test("Reporter transition lifecycle outcomes match capabilities for every actor 
     },
   ];
 
-  for (const { transition, payload, capability } of transitions) {
+  for (const { payload, capability } of transitions) {
     for (const status of statuses) {
       for (const { actor, emailMatches } of reporterTransitionCases) {
         const state = { mutationCalled: false, noteInserted: false };
@@ -343,6 +346,93 @@ test("Reporter transition lifecycle outcomes match capabilities for every actor 
         }
       }
     }
+  }
+});
+
+test("Staff confirm-fix notes identify the actor instead of the Reporter", async () => {
+  const staffActors = [
+    {
+      actor: { type: "admin", userId: "admin-1" } as const,
+      expectedNote: "管理者已代通報人確認修復完成（評分：5 星），報修單結案",
+    },
+    {
+      actor: { type: "technician", userId: "technician-1" } as const,
+      expectedNote: "技師已代通報人確認修復完成（評分：5 星），報修單結案",
+    },
+  ];
+
+  for (const { actor, expectedNote } of staffActors) {
+    const state = {
+      ticketUpdates: [] as Array<Record<string, unknown>>,
+      noteInserts: [] as Array<Record<string, unknown>>,
+    };
+    const supabase = {
+      from: (table: string) => {
+        if (table === "tickets") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({
+                  data: {
+                    id: "ticket-1",
+                    status: "completed",
+                    assigned_to: "technician-1",
+                    reporter_email: "reporter@example.com",
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+            update: (payload: Record<string, unknown>) => {
+              state.ticketUpdates.push(payload);
+              return { eq: () => ({ eq: async () => ({ error: null }) }) };
+            },
+          };
+        }
+        if (table === "ticket_notes") {
+          return {
+            insert: async (payload: Record<string, unknown>) => {
+              state.noteInserts.push(payload);
+              return { error: null };
+            },
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      },
+    } as unknown as SupabaseClient<Database>;
+
+    const result = await transitionTicket(supabase, {
+      ticketId: "ticket-1",
+      actor,
+      transition: "confirm_fix",
+      rating: 5,
+      skipRevalidation: true,
+    });
+
+    assert.deepEqual(result, {
+      success: true,
+      data: {
+        ticketId: "ticket-1",
+        previousStatus: "completed",
+        newStatus: "closed",
+        assignedTo: "technician-1",
+      },
+    });
+    assert.equal(state.ticketUpdates.length, 1);
+    assert.equal(typeof state.ticketUpdates[0].rated_at, "string");
+    assert.deepEqual(state.ticketUpdates[0], {
+      status: "closed",
+      rating: 5,
+      rated_at: state.ticketUpdates[0].rated_at,
+    });
+    assert.deepEqual(state.noteInserts, [
+      {
+        ticket_id: "ticket-1",
+        author_id: actor.userId,
+        content: expectedNote,
+        type: "status_change",
+      },
+    ]);
   }
 });
 
