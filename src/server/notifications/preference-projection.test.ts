@@ -161,8 +161,10 @@ test("visibleNotificationPreferenceKeys 依角色決定要顯示的項目", () =
   assert.deepEqual(visibleNotificationPreferenceKeys("reporter"), ["ownTicketStatus"]);
 });
 
-// 對拍契約案例（TS 側）：與 SQL 側 notification_preference_enabled 的行為必須一致；
-// SQL 對應案例由 #296 補入 supabase/tests/ 的 preference smoke，屆時兩邊互相註明對方路徑。
+// 對拍契約案例（TS 側）：與 SQL 側 notification_preference_enabled(TEXT, TEXT, TEXT, TEXT) 的行為必須一致；
+// SQL 對應案例：supabase/tests/notification_preference_contract_smoke.sql，兩邊互相註明對方路徑。
+// 契約只涵蓋 notify_ticket_preference_item() 產出的 production (role, item) 組合；
+// 此模組對非 production 組合（例如 technician × all_ticket_status）的 fallback 不屬於契約範圍。
 test("契約：legacy flat-key fallback 依項目對映 ticket_status / new_ticket", () => {
   const disabled = { inApp: false, email: false, discord: false };
   const ticketOnly = { inApp: true, email: true, discord: true };
@@ -227,6 +229,68 @@ test("契約：nested key 缺漏時即使 legacy flat key 為 true 仍視為關�
   });
   assert.deepEqual(resolved.subscribedNewTicket, { inApp: false, email: false, discord: false });
   assert.deepEqual(resolved.assignedTicketStatus, { inApp: true, email: true, discord: true });
+});
+
+test("契約：nested item 存在但 channel 缺漏時，該 channel 視為關閉", () => {
+  const resolved = resolveNotificationPreferences("technician", {
+    technician: { assigned_ticket_status: { in_app: true } },
+  });
+  assert.deepEqual(resolved.assignedTicketStatus, { inApp: true, email: false, discord: false });
+});
+
+test("契約：ownTicketStatus 由 reporter group 解析，與當前角色無關", () => {
+  // SQL 側一律以 role = 'reporter' 查詢 own_ticket_status（notify_ticket_preference_item）。
+  for (const role of ["reporter", "technician", "admin"] as const) {
+    const resolved = resolveNotificationPreferences(role, {
+      ticket_status: true,
+      reporter: { own_ticket_status: { in_app: false, email: true, discord: false } },
+    });
+    assert.deepEqual(resolved.ownTicketStatus, { inApp: false, email: true, discord: false });
+  }
+
+  // 非 reporter group 的 own_ticket_status 不影響 resolve：own item 只讀 reporter group。
+  for (const role of ["technician", "admin"] as const) {
+    const resolved = resolveNotificationPreferences(role, {
+      ticket_status: true,
+      [role]: { own_ticket_status: { in_app: false, email: false, discord: false } },
+    });
+    assert.deepEqual(resolved.ownTicketStatus, { inApp: true, email: true, discord: true });
+  }
+});
+
+test("契約：admin 的 all_ticket_status 需同時具備 ticket_status 與 new_ticket，overdue / sla_extended 只跟 ticket_status", () => {
+  const matrix = [
+    { ticket_status: true, new_ticket: true, expected: true },
+    { ticket_status: true, new_ticket: false, expected: false },
+    { ticket_status: false, new_ticket: true, expected: false },
+    { ticket_status: false, new_ticket: false, expected: false },
+  ];
+  for (const { expected, ...legacy } of matrix) {
+    const resolved = resolveNotificationPreferences("admin", legacy);
+    assert.deepEqual(resolved.allTicketStatus, {
+      inApp: expected,
+      email: expected,
+      discord: expected,
+    });
+  }
+
+  const statusOff = resolveNotificationPreferences("admin", { ticket_status: false, new_ticket: true });
+  assert.deepEqual(statusOff.overdue, { inApp: false, email: false, discord: false });
+  assert.deepEqual(statusOff.slaExtended, { inApp: false, email: false, discord: false });
+
+  const newTicketOff = resolveNotificationPreferences("admin", { ticket_status: true, new_ticket: false });
+  assert.deepEqual(newTicketOff.overdue, { inApp: true, email: true, discord: true });
+  assert.deepEqual(newTicketOff.slaExtended, { inApp: true, email: true, discord: true });
+});
+
+test("契約：technician 的 subscribed_new_ticket 跟 new_ticket、assigned_ticket_status 跟 ticket_status", () => {
+  const newTicketOff = resolveNotificationPreferences("technician", { ticket_status: true, new_ticket: false });
+  assert.deepEqual(newTicketOff.subscribedNewTicket, { inApp: false, email: false, discord: false });
+  assert.deepEqual(newTicketOff.assignedTicketStatus, { inApp: true, email: true, discord: true });
+
+  const statusOff = resolveNotificationPreferences("technician", { ticket_status: false, new_ticket: true });
+  assert.deepEqual(statusOff.subscribedNewTicket, { inApp: true, email: true, discord: true });
+  assert.deepEqual(statusOff.assignedTicketStatus, { inApp: false, email: false, discord: false });
 });
 
 test("catalog 是凍結的單一來源，key 與 storageKey 不重複", () => {
