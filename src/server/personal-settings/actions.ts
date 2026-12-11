@@ -5,18 +5,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import type { UserRole } from "@/lib/users/projection";
 import { changePassword, createSupabaseAccountSecurityAdapter, verifyCurrentPassword } from "@/server/account/security";
 import { type AuthenticatedUser, getSession, requireAuth, safeAction } from "@/server/auth/session";
+import {
+  mergeNotificationPreferences,
+  type NotificationPreferences,
+  type NotificationPreferenceUpdate,
+  notificationPreferencesSchema,
+  resolveNotificationPreferences,
+  visibleNotificationPreferenceKeys,
+} from "@/server/notifications/preference-projection";
 
-import type { NotificationPreferences, NotificationPreferenceUpdate } from "./input";
 import {
   avatarInputSchema,
   canDeleteOwnAccount,
   discordWebhookInputSchema,
-  mergeNotificationPreferences,
-  notificationPreferencesSchema,
   profileInputSchema,
-  resolveNotificationPreferences,
   socialWebhookSwitchSchema,
-  visibleNotificationPreferenceKeys,
 } from "./input";
 import { bindSocialWebhook, removeSocialWebhook, setSocialWebhookEnabled } from "./social-webhook";
 import { createSupabaseSocialWebhookAdapter, readSocialWebhookStatus } from "./social-webhook-supabase";
@@ -298,7 +301,7 @@ export async function updateNotificationPreferences(data: {
 
     const preferences = mergeNotificationPreferences(profile?.notification_preferences, session.role, items);
 
-    // 只寫入目前角色的 nested key；其他角色的既有偏好保留不動。
+    // ownTicketStatus 一律寫入 reporter group（與目前角色無關）；其餘項目寫入目前角色的 nested key；其他角色的既有偏好保留不動。
     const { data: updatedProfile, error } = await session.supabase
       .from("profiles")
       .update({

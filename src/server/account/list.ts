@@ -2,7 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { Database } from "@/lib/supabase/database.types";
 import { compareUserProjection, type UserProjection } from "@/lib/users/projection";
-import { type NotificationPreferences, resolveNotificationPreferences } from "@/server/personal-settings/input";
+import {
+  type NotificationPreferences,
+  resolveNotificationPreferences,
+} from "@/server/notifications/preference-projection";
 
 import { type AccountSource, mapAccountSource } from "./source";
 

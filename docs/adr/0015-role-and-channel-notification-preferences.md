@@ -16,3 +16,4 @@ A separate preferences table would add joins, RLS, and migration surface for dat
 - Reporter own-status includes Submission Confirmation and all Ticket status changes, including return-to-pending.
 - Discord remains additionally gated by the verified Webhook and Social Notification Switch.
 - Saving only writes the current recipient role's nested object, so settings for other roles are preserved but hidden.
+- `ownTicketStatus` always writes the reporter nested group, even when saved by an Admin or Technician account — reporter-group semantics per the preference projection module, not the current role's group.

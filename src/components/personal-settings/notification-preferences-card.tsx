@@ -6,13 +6,13 @@ import { toast } from "sonner";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { type MyProfile, updateNotificationPreferences } from "@/server/personal-settings/actions";
 import {
   type NotificationChannelPreferences,
   type NotificationPreferenceKey,
   type NotificationPreferences,
   visibleNotificationPreferenceKeys,
-} from "@/server/personal-settings/input";
+} from "@/server/notifications/preference-projection";
+import { type MyProfile, updateNotificationPreferences } from "@/server/personal-settings/actions";
 
 interface NotificationOption {
   key: NotificationPreferenceKey;
@@ -84,7 +84,7 @@ export function NotificationPreferencesCard({ profile, onSaved }: NotificationPr
 
     startTransition(async () => {
       const result = await updateNotificationPreferences({
-        items: Object.fromEntries(visibleKeys.map((itemKey) => [itemKey, next[itemKey]])),
+        items: { [key]: next[key] },
       });
       if (!result.success) {
         setPreferences(preferences);
