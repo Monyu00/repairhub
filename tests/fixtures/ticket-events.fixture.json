@@ -1,0 +1,15 @@
+{
+  "$comment": "Ticket Event parity fixture. Single source shared by the app suite (src/lib/notifications/ticket-events.test.ts) and the edge suite (supabase/functions/tests/event-catalog-test.ts); both read this file with fs. Contains event ids and inApp bits only - labels, subjects and colors stay in each runtime's catalog.",
+  "events": [
+    { "id": "new_ticket", "inApp": true },
+    { "id": "report_submitted", "inApp": false },
+    { "id": "assigned", "inApp": true },
+    { "id": "pending", "inApp": true },
+    { "id": "in_progress", "inApp": true },
+    { "id": "completed", "inApp": true },
+    { "id": "closed", "inApp": true },
+    { "id": "cancelled", "inApp": true },
+    { "id": "ticket_overdue", "inApp": true },
+    { "id": "ticket_sla_extended", "inApp": true }
+  ]
+}

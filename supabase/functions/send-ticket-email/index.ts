@@ -14,7 +14,7 @@ import {
   EmailSendError,
   type TicketEmailDisplayData,
 } from "./channel.ts";
-import { ticketStatusLabel } from "./templates.ts";
+import { ticketStatusLabel } from "../_shared/delivery/events.ts";
 
 type JsonRecord = Record<string, unknown>;
 

@@ -1,7 +1,11 @@
-import type { TicketNotificationEvent } from "../_shared/delivery/events.ts";
+import {
+  type EmailRecipientRole,
+  getTicketEmailCopy,
+  type TicketNotificationEvent,
+} from "../_shared/delivery/events.ts";
 import { getOverdueDays } from "../_shared/delivery/overdue-days.ts";
 
-export type EmailRecipientRole = "reporter" | "technician" | "admin";
+export type { EmailRecipientRole };
 
 export interface TicketEmailData {
   ticketId: string;
@@ -13,180 +17,6 @@ export interface TicketEmailData {
   overdueDays?: number | null;
   slaExtension?: { deadline: string; reason: string; handler: string };
   trackingUrl: string;
-}
-
-export function ticketStatusLabel(eventType: string): string {
-  switch (eventType) {
-    case "new_ticket":
-      return "待處理";
-    case "report_submitted":
-      return "待處理";
-    case "assigned":
-      return "已指派";
-    case "pending":
-      return "退回待處理";
-    case "in_progress":
-      return "維修中";
-    case "completed":
-      return "已完工";
-    case "closed":
-      return "已結案";
-    case "cancelled":
-      return "已取消";
-    default:
-      return "未知狀態";
-  }
-}
-
-interface TicketEmailCopy {
-  subject: (shortId: string, categoryName: string) => string;
-  heading: string;
-  intro: string;
-  guidance?: string;
-}
-
-const TICKET_EMAIL_COPY: Record<
-  TicketNotificationEvent,
-  Partial<Record<EmailRecipientRole, TicketEmailCopy>>
-> = {
-  new_ticket: {
-    technician: {
-      subject: (shortId, categoryName) => `【南臺校園維修通報系統】新報修案件 #${shortId}：${categoryName}`,
-      heading: "新報修案件需要處理",
-      intro: "您好，有新的報修案件符合您訂閱的類別。",
-    },
-    admin: {
-      subject: (shortId, categoryName) => `【南臺校園維修通報系統】新報修案件 #${shortId}：${categoryName}`,
-      heading: "有新報修案件待處理",
-      intro: "您好，有新的報修案件待處理。",
-    },
-  },
-  report_submitted: {
-    reporter: {
-      subject: (shortId) => `【南臺校園維修通報系統】報修已收到 #${shortId}`,
-      heading: "報修已成功送出",
-      intro: "您好，您的報修已成功送出，我們會盡快安排人員處理。",
-    },
-  },
-  assigned: {
-    technician: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已指派給您`,
-      heading: "案件已指派給您",
-      intro: "您好，管理者已指派此報修案件由您處理。",
-    },
-  },
-  pending: {
-    reporter: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已退回待處理`,
-      heading: "案件已退回待處理",
-      intro: "您好，您的報修案件已退回待處理，系統會重新安排處理。",
-    },
-    technician: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已退回待處理`,
-      heading: "案件已退回待處理",
-      intro: "您好，此報修案件已退回待處理，可重新接手或等待管理員指派。",
-    },
-    admin: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已退回待處理`,
-      heading: "案件已退回待處理",
-      intro: "您好，此報修案件已退回待處理。",
-    },
-  },
-  in_progress: {
-    reporter: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已開始維修`,
-      heading: "案件已開始維修",
-      intro: "您好，您的報修案件已由維修人員開始處理。",
-    },
-    technician: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已由您接手`,
-      heading: "案件已由您接手",
-      intro: "您好，您已接手此報修案件，目前狀態為維修中。",
-    },
-    admin: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已開始維修`,
-      heading: "案件已開始維修",
-      intro: "您好，此報修案件已開始處理。",
-    },
-  },
-  completed: {
-    reporter: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已完工，請確認`,
-      heading: "案件已完工，請確認修復結果",
-      intro: "您好，您的報修案件已完工，請前往案件頁確認修復結果。",
-      guidance: "若您在 7 天內未確認修復結果，系統將自動結案。",
-    },
-    technician: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已完工`,
-      heading: "案件已完工",
-      intro: "您好，此報修案件已完工，等待報修人確認修復結果。",
-    },
-    admin: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已完工`,
-      heading: "案件已完工",
-      intro: "您好，此報修案件已完工，等待報修人確認修復結果。",
-    },
-  },
-  closed: {
-    reporter: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已結案`,
-      heading: "案件已結案",
-      intro: "您好，您的報修案件已完成並結案。",
-    },
-    technician: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已結案`,
-      heading: "案件已結案",
-      intro: "您好，此報修案件已完成並結案。",
-    },
-    admin: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已結案`,
-      heading: "案件已結案",
-      intro: "您好，此報修案件已完成並結案。",
-    },
-  },
-  cancelled: {
-    reporter: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已取消`,
-      heading: "案件已取消",
-      intro: "您好，您的報修案件已取消，若仍需處理請重新報修。",
-    },
-    technician: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已取消`,
-      heading: "案件已取消",
-      intro: "您好，此報修案件已取消。",
-    },
-    admin: {
-      subject: (shortId) => `【南臺校園維修通報系統】案件 #${shortId} 已取消`,
-      heading: "案件已取消",
-      intro: "您好，此報修案件已取消。",
-    },
-  },
-  ticket_overdue: {
-    admin: {
-      subject: (shortId) => `【南臺校園維修通報系統】報修單 #${shortId} 已逾期`,
-      heading: "報修單已逾期",
-      intro: "您好，此報修單已超過有效處理期限。",
-    },
-  },
-  ticket_sla_extended: {
-    admin: {
-      subject: (shortId) => `【南臺校園維修通報系統】報修單 #${shortId} 維修期限已延長`,
-      heading: "維修期限已延長",
-      intro: "您好，此報修單的維修期限已延長。",
-    },
-  },
-};
-
-function getEmailCopy(
-  eventType: TicketNotificationEvent,
-  recipientRole: EmailRecipientRole,
-): TicketEmailCopy {
-  const copy = TICKET_EMAIL_COPY[eventType][recipientRole];
-  if (!copy) {
-    throw new Error(`Unsupported Email copy for ${eventType} and ${recipientRole}.`);
-  }
-
-  return copy;
 }
 
 function escapeHtml(value: string): string {
@@ -247,7 +77,7 @@ export function renderTicketEmail(
   const overdueDays = eventType === "ticket_overdue"
     ? getOverdueDays(data.updatedAt, new Date(), !!data.slaExtension)
     : null;
-  const copy = getEmailCopy(eventType, recipientRole);
+  const copy = getTicketEmailCopy(eventType, recipientRole);
   const subject = copy.subject(shortId, data.categoryName);
   const categoryName = escapeHtml(data.categoryName);
   const descriptionSummary = eventType === "new_ticket" ? summarizeDescription(data.description) : "";
