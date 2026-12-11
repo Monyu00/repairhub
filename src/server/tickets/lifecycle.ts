@@ -167,12 +167,19 @@ async function updateTicketStatus(
   previousStatus: TicketStatus | null,
   failure: TransitionFailure,
 ): Promise<TransitionFailure | null> {
-  const query = supabase.from("tickets").update(payload).eq("id", ticketId);
-  const { error } = previousStatus ? await query.eq("status", previousStatus) : await query;
+  const query = supabase.from("tickets").update(payload, { count: "exact" }).eq("id", ticketId);
+  const { count, error } = previousStatus ? await query.eq("status", previousStatus) : await query;
 
   if (error) {
     console.error("Failed to update Ticket status:", error);
     return failure;
+  }
+
+  if (count === 0) {
+    return {
+      error: failure.error,
+      code: "CONCURRENCY_CONFLICT",
+    };
   }
 
   return null;
