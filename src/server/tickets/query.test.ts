@@ -176,3 +176,32 @@ test("queryTickets filters by Equipment", async () => {
   const params = new URL(requests[0]).searchParams;
   assert.equal(params.get("equipment_id"), `eq.${equipmentId}`);
 });
+
+test("queryTickets applies overdue-only logic to the embedded overdue state", async () => {
+  const requests: string[] = [];
+  const supabase = createClient("http://localhost", "test-key", {
+    global: {
+      fetch: async (input) => {
+        requests.push(input.toString());
+        return new Response("[]", {
+          headers: { "content-range": "*/0", "content-type": "application/json" },
+        });
+      },
+    },
+  }) as unknown as SupabaseClient<Database>;
+
+  const result = await queryTickets(supabase, {
+    status: "pending",
+    overdueOnly: true,
+    viewerContext: { role: "admin" },
+  });
+
+  assert.deepEqual(result, { tickets: [], totalCount: 0 });
+  const params = new URL(requests[0]).searchParams;
+  assert.equal(params.get("or"), null);
+  const embeddedOr = params.get("ticket_overdue_state.or");
+  assert.ok(embeddedOr);
+  assert.match(embeddedOr, /^\(sla_extension_deadline\.lt\./);
+  assert.match(embeddedOr, /and\(sla_extension_deadline\.is\.null,status_entered_at\.lt\./);
+  assert.match(params.get("select") ?? "", /overdue_state:ticket_overdue_state!inner\(/);
+});

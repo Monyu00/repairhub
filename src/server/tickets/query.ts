@@ -286,6 +286,10 @@ export async function queryTickets(
     return { tickets: [], totalCount: 0 };
   }
 
+  const overdueStateSelect = overdueOnly
+    ? TICKET_OVERDUE_STATE_SELECT_FIELDS.replace("ticket_overdue_state(", "ticket_overdue_state!inner(")
+    : TICKET_OVERDUE_STATE_SELECT_FIELDS;
+
   const selectQuery = `
     id,
     status,
@@ -317,7 +321,7 @@ export async function queryTickets(
     assigned_technician:profiles!tickets_assigned_to_fkey(
       id,
       display_name
-    )${isPrivilegedTicketViewer(viewerContext) ? `,${TICKET_OVERDUE_STATE_SELECT_FIELDS}` : ""}
+    )${isPrivilegedTicketViewer(viewerContext) ? `,${overdueStateSelect}` : ""}
   `;
 
   let query = supabase.from("tickets").select(selectQuery, { count: "exact" });
@@ -405,7 +409,8 @@ export async function queryTickets(
     const thresholdDays = OVERDUE_THRESHOLDS[overdueStatus];
     const thresholdDate = getApplicationDateKey(new Date(Date.now() - thresholdDays * 86_400_000));
     query = query.or(
-      `ticket_overdue_state.sla_extension_deadline.lt.${applicationDate},and(ticket_overdue_state.sla_extension_deadline.is.null,ticket_overdue_state.status_entered_at.lt.${thresholdDate}T00:00:00.000+08:00)`,
+      `sla_extension_deadline.lt.${applicationDate},and(sla_extension_deadline.is.null,status_entered_at.lt.${thresholdDate}T00:00:00.000+08:00)`,
+      { referencedTable: "ticket_overdue_state" },
     );
   }
 
