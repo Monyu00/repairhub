@@ -60,38 +60,76 @@ npm run dev
 
 ## 專案結構
 
-主要目錄如下，路由與領域邏輯採共置設計，不把所有功能集中到單一資料夾。
+路由與領域邏輯採共置設計：畫面元件放在所屬路由的 `_components/`，Server Actions 放在 `_actions/`，跨路由共用才進 `src/components/` 與 `src/server/`。
+
+<details>
+<summary>展開專案結構</summary>
 
 ```text
 .
+├── .github/
+│   └── workflows/             # CI
+├── .husky/                    # Git hooks
 ├── docs/
-│   ├── adr/                      # 架構決策記錄
-│   ├── agents/                   # Agent 協作與議題處理規範
-│   ├── diagrams/                 # 架構、資料模型與狀態機圖
-│   └── performance/              # 效能診斷與驗收紀錄
+│   ├── adr/                   # 架構決策記錄
+│   ├── agents/                # Agent 協作與議題處理規範
+│   ├── diagrams/              # 架構、資料模型與狀態機圖
+│   └── performance/           # 效能診斷與驗收紀錄
 ├── src/
 │   ├── app/
-│   │   ├── (public)/             # 公開報修、查詢與登入
-│   │   ├── (external)/           # 密碼重設與信箱驗證流程
-│   │   ├── (main)/               # 登入後介面
+│   │   ├── (public)/          # 公開報修、查詢與登入
+│   │   ├── (external)/        # 密碼重設與信箱驗證流程
+│   │   ├── (main)/
+│   │   │   ├── change-password/ # 個人與強制改密碼
 │   │   │   └── dashboard/
-│   │   │       └── (app)/        # 管理員與技師功能頁
-│   │   └── auth/                 # Auth callback
-│   ├── components/               # 跨頁面共用元件；ui/ 為本地 shadcn 元件
-│   ├── config/
-│   ├── hooks/
-│   ├── lib/                      # 共用工具、Supabase client、匯入邏輯
+│   │   │       ├── _actions/    # 儀表板 Server Actions 與資料載入
+│   │   │       ├── _components/ # 儀表板共用元件
+│   │   │       └── (app)/       # 管理員與技師功能頁
+│   │   └── auth/               # Auth callback
+│   ├── components/
+│   │   ├── announcements/     # 公告共用元件
+│   │   ├── calendar/          # 本地日曆元件
+│   │   ├── personal-settings/ # 個人設定共用元件
+│   │   ├── tickets/           # 工單共用元件
+│   │   ├── turnstile/         # Cloudflare Turnstile 元件
+│   │   └── ui/                # 本地 shadcn/ui 元件
+│   ├── config/                # 全站設定與常數
+│   ├── hooks/                 # 共用 React hooks
+│   ├── lib/
+│   │   ├── bulk-import/       # XLSX／CSV 解析與匯入
+│   │   ├── fonts/             # 字型設定
+│   │   ├── notifications/     # 通知事件、偏好與共用對映
+│   │   ├── preferences/       # 偏好同步工具
+│   │   ├── storage/           # Supabase Storage 工具
+│   │   ├── supabase/          # Supabase clients 與查詢工具
+│   │   ├── users/             # 使用者資料工具
+│   │   └── utils/             # 一般工具
 │   ├── navigation/
-│   ├── scripts/
-│   ├── server/                   # Server Action 與領域邏輯
+│   │   └── sidebar/           # 側欄導覽資料
+│   ├── scripts/               # 主題預設與啟動腳本
+│   ├── server/
+│   │   ├── account/           # 帳號領域邏輯
+│   │   ├── announcements/     # 公告領域邏輯
+│   │   ├── auth/              # 認證與授權
+│   │   ├── notifications/     # 通知領域邏輯
+│   │   ├── personal-settings/ # 個人設定領域邏輯
+│   │   └── tickets/           # 工單生命週期與查詢
 │   ├── stores/
+│   │   └── preferences/       # 前端偏好狀態
 │   └── styles/
+│       └── presets/           # 主題預設檔
 ├── supabase/
-│   ├── functions/                # Deno Edge Functions
-│   ├── migrations/
-│   └── tests/
+│   ├── functions/
+│   │   ├── _shared/delivery/  # Edge Function 共用通知轉換與派送
+│   │   ├── send-ticket-email/ # Email 通知
+│   │   ├── send-ticket-social/ # Discord 通知
+│   │   └── tests/             # Edge Function 測試
+│   ├── migrations/            # 資料庫 schema 與政策
+│   └── tests/                 # 資料庫測試
 └── ...
 ```
+
+</details>
 
 ## 環境變數
 
@@ -124,7 +162,7 @@ Supabase Vault 另需兩個純文字 secret：`repairhub_project_url` 與 `repai
 | `/track`                                        | 報修進度查詢（免登入追蹤）                              | 公開   |
 | `/login`、`/forgot-password`、`/reset-password` | 帳號流程                                                | 公開   |
 | `/check-email`                                  | 註冊後等待信箱驗證                                      | 公開   |
-| `/dashboard`                                    | 總覽：待修數量、公告、快速入口                          | 登入   |
+| `/dashboard`                                    | 總覽：角色分流待辦卡、公告、快速入口                    | 登入   |
 | `/dashboard/tickets`、`/dashboard/tickets/[id]` | 待修佇列與工單詳情（接單、完工、退回、取消）            | 登入   |
 | `/dashboard/kanban`                             | 維修看板與表格視圖（技師自主接單與完工回報）            | 技師   |
 | `/dashboard/my-tickets`                         | 我通報的工單                                            | 登入   |
@@ -206,3 +244,4 @@ Mermaid 原始檔：[docs/diagrams/notification-pipeline.mmd](docs/diagrams/noti
 - [0014-overdue-tickets-as-derived-state.md](docs/adr/0014-overdue-tickets-as-derived-state.md)：逾期報修單是派生狀態
 - [0015-role-and-channel-notification-preferences.md](docs/adr/0015-role-and-channel-notification-preferences.md)：通知偏好改為依收件角色 × 項目 × 通道（取代 ADR-0009／0010 的偏好形狀）
 - [0016-avatar-url-on-profiles.md](docs/adr/0016-avatar-url-on-profiles.md)：頭像存放 avatars bucket、profiles.avatar_url 為單一真相
+- [0017-notifications-dispatch-through-one-eligibility-module.md](docs/adr/0017-notifications-dispatch-through-one-eligibility-module.md)：Ticket 通知集中由一個派送模組解析收件者與偏好

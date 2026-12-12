@@ -1,12 +1,11 @@
 sequenceDiagram
-  participant T as DB 觸發器 / 排程
+  participant T as DB 觸發器 / 排程<br/>notify_ticket_event
   participant L as 通知佇列
   participant N as pg_net
   participant F as Edge Function
-  participant R as Resend
-  participant D as Discord Webhook
+  participant S as Email / Discord
 
-  T->>L: ENQUEUE
+  T->>L: in-app + delivery
   L-->>T: delivery_id
   T->>N: invoke
   N->>F: http_post
@@ -15,11 +14,8 @@ sequenceDiagram
     F->>L: claim
     L-->>F: claimed
     alt channel email
-    F->>R: POST /emails
-    R-->>F: 200 ok
-    else channel social
-    F->>D: POST webhook
-    D-->>F: 2xx ok
+    F->>S: POST email / webhook
+    S-->>F: 2xx ok
     end
   else retry ≤ 5
     F->>L: last_error + next_attempt_at
