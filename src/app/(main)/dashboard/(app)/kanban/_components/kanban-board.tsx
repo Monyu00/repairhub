@@ -58,7 +58,7 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
     initialQueue,
     userId,
   });
-  const [activeTicket, setActiveTicket] = useState<TicketRecord | null>(null);
+  const [dragOverlayTicket, setDragOverlayTicket] = useState<TicketRecord | null>(null);
   const [completionTicket, setCompletionTicket] = useState<TicketRecord | null>(null);
   const [claimCandidate, setClaimCandidate] = useState<TicketRecord | null>(null);
   const [isMounted, setIsMounted] = useState(false);
@@ -94,13 +94,20 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
     return sortKanbanTickets(tableTickets, sort);
   }, [tableTickets, sort]);
 
+  const clearDragOverlay = (ticketId: string) => {
+    setDragOverlayTicket((current) => (current?.id === ticketId ? null : current));
+  };
+
   const handleConfirmClaim = async (ticketId: string) => {
     try {
       const ticket = claimCandidate?.id === ticketId ? claimCandidate : null;
       if (!ticket) return { success: false, error: "找不到要接單的報修單" };
 
       const result = await confirmClaim(ticket);
-      if (result.success) toast.success("已成功接單");
+      if (result.success) {
+        toast.success("已成功接單");
+        clearDragOverlay(ticketId);
+      }
       return result;
     } catch (err) {
       console.error("Failed to claim ticket:", err);
@@ -113,24 +120,45 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
   }, []);
 
   const handleDragStart = (event: DragStartEvent) => {
-    setActiveTicket((event.active.data.current?.ticket as TicketRecord | undefined) ?? null);
+    setDragOverlayTicket((event.active.data.current?.ticket as TicketRecord | undefined) ?? null);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
     const ticket = (event.active.data.current?.ticket as TicketRecord | undefined) ?? null;
-    setActiveTicket(null);
 
     const targetColumn = KANBAN_COLUMNS.find((column) => column === event.over?.id);
-    if (!ticket || !targetColumn || !isKanbanColumn(ticket.status)) return;
+    if (!ticket || !targetColumn || !isKanbanColumn(ticket.status)) {
+      setDragOverlayTicket(null);
+      return;
+    }
 
     const action = getKanbanAction(ticket.status, targetColumn);
-    if (!action) return;
+    if (!action) {
+      setDragOverlayTicket(null);
+      return;
+    }
 
+    // Keep the overlay mounted while confirmation is open so the source card does not snap back.
     if (action === "claim") {
       setClaimCandidate(ticket);
     } else {
       setCompletionTicket(ticket);
     }
+  };
+
+  const closeCompletion = () => {
+    if (completionTicket) clearDragOverlay(completionTicket.id);
+    setCompletionTicket(null);
+  };
+
+  const handleCompletion = (ticketId: string) => {
+    completeTicket(ticketId);
+    clearDragOverlay(ticketId);
+  };
+
+  const closeClaim = () => {
+    if (claimCandidate) clearDragOverlay(claimCandidate.id);
+    setClaimCandidate(null);
   };
 
   const ticketsByColumn = (column: KanbanColumn): TicketRecord[] =>
@@ -159,10 +187,10 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
           </div>
 
           <DragOverlay>
-            {activeTicket ? (
+            {dragOverlayTicket ? (
               <div className="w-72">
                 <KanbanCard
-                  ticket={activeTicket}
+                  ticket={dragOverlayTicket}
                   canViewReporter={canViewReporter}
                   showHandleSpace
                   returnTo={returnTo}
@@ -197,17 +225,13 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
         </div>
       )}
 
-      <CompletionDialog
-        ticket={completionTicket}
-        onClose={() => setCompletionTicket(null)}
-        onCompleted={completeTicket}
-      />
+      <CompletionDialog ticket={completionTicket} onClose={closeCompletion} onCompleted={handleCompletion} />
 
       <ClaimConfirmDialog
         key={claimCandidate?.id ?? "none"}
         ticket={claimCandidate}
         onConfirm={handleConfirmClaim}
-        onClose={() => setClaimCandidate(null)}
+        onClose={closeClaim}
       />
     </div>
   );
