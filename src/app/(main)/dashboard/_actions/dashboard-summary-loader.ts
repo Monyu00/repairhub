@@ -140,7 +140,7 @@ async function fetchDashboardSummary(
     overdueTickets = overdueResults.slice(0, 3);
     overdueCount = overdueResults.length;
   } else {
-    const claimableQueue = await queryTickets(supabase, {
+    const claimableResult = await queryTickets(supabase, {
       status: "pending",
       categoryId: categoryIds,
       unassignedOnly: true,
@@ -150,8 +150,8 @@ async function fetchDashboardSummary(
       viewerContext,
     });
 
-    claimableTickets = claimableQueue.tickets;
-    claimableCount = claimableQueue.totalCount;
+    claimableTickets = claimableResult.tickets;
+    claimableCount = claimableResult.totalCount;
   }
 
   let totalHours = 0;

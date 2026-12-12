@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getApplicationDateKey } from "@/lib/formatters";
+import { OVERDUE_THRESHOLDS } from "@/lib/overdue-days";
 import type { Database } from "@/lib/supabase/database.types";
 import type { UserRole } from "@/lib/users/projection";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
@@ -395,8 +396,13 @@ export async function queryTickets(
       return { tickets: [], totalCount: 0 };
     }
 
+    const overdueStatus = statusList[0];
+    if (overdueStatus !== "pending" && overdueStatus !== "in_progress") {
+      return { tickets: [], totalCount: 0 };
+    }
+
     const applicationDate = getApplicationDateKey();
-    const thresholdDays = statusList[0] === "pending" ? 3 : 7;
+    const thresholdDays = OVERDUE_THRESHOLDS[overdueStatus];
     const thresholdDate = getApplicationDateKey(new Date(Date.now() - thresholdDays * 86_400_000));
     query = query.or(
       `ticket_overdue_state.sla_extension_deadline.lt.${applicationDate},and(ticket_overdue_state.sla_extension_deadline.is.null,ticket_overdue_state.status_entered_at.lt.${thresholdDate}T00:00:00.000+08:00)`,
