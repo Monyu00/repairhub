@@ -12,17 +12,31 @@ import type { TicketRecord } from "@/server/tickets/query";
 
 interface DashboardOpenQueueProps {
   tickets: TicketRecord[];
+  title?: string;
+  description?: string;
+  emptyDescription?: string;
+  totalCount?: number;
   viewAllHref: string;
   viewAllLabel: string;
 }
 
-export function DashboardOpenQueue({ tickets, viewAllHref, viewAllLabel }: DashboardOpenQueueProps) {
+export function DashboardOpenQueue({
+  tickets,
+  title = "待辦維修",
+  description = "最新待接單與維修中案件",
+  emptyDescription = "目前沒有開放中的維修單",
+  totalCount,
+  viewAllHref,
+  viewAllLabel,
+}: DashboardOpenQueueProps) {
   return (
     <Card className="h-full">
       <CardHeader className="flex flex-col gap-2 space-y-0 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <CardTitle className="text-base">待辦維修</CardTitle>
-          <CardDescription className="text-xs">最新待接單與維修中案件</CardDescription>
+          <CardTitle className="text-base">{title}</CardTitle>
+          <CardDescription className="text-xs">
+            {totalCount !== undefined ? `共 ${totalCount} 件 · ${description}` : description}
+          </CardDescription>
         </div>
         <Button asChild variant="ghost" size="sm" className="h-7 text-xs">
           <Link href={viewAllHref}>
@@ -38,7 +52,7 @@ export function DashboardOpenQueue({ tickets, viewAllHref, viewAllLabel }: Dashb
               <Inbox />
             </EmptyMedia>
             <EmptyHeader>
-              <EmptyDescription>目前沒有開放中的維修單</EmptyDescription>
+              <EmptyDescription>{emptyDescription}</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (

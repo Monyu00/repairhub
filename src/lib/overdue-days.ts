@@ -14,7 +14,7 @@ const TAIPEI_DATE = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 const MS_PER_DAY = 86_400_000;
-const OVERDUE_THRESHOLDS: Record<TicketStatus, number> = {
+export const OVERDUE_THRESHOLDS: Record<TicketStatus, number> = {
   pending: 3,
   in_progress: 7,
   completed: Number.POSITIVE_INFINITY,

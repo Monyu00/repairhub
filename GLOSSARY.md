@@ -82,6 +82,10 @@ _Avoid_: Pending list, work queue, realtime queue
 The judgment of whether one Ticket belongs to a Technician's **Technician Queue**: the Ticket is Pending and its Category is one of that Technician's **Technician Category** entries.
 _Avoid_: queue filter, claimable check, eligibility check
 
+**Claimable Ticket** (可接單案件):
+A Pending Ticket in one of a Technician's **Technician Category** entries that has no assigned Technician. Unlike the broader **Technician Queue**, it is always available for the Technician to Claim.
+_Avoid_: claimable queue, available ticket, unassigned ticket
+
 **Technician Category** (負責報修類別):
 A Category that a Technician declares as part of their repair focus. Admins can see it when assigning, but may still assign outside it.
 _Avoid_: Subscription, authorization, permission

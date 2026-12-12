@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { getApplicationDateKey } from "@/lib/formatters";
+import { OVERDUE_THRESHOLDS } from "@/lib/overdue-days";
 import type { Database } from "@/lib/supabase/database.types";
 import type { UserRole } from "@/lib/users/projection";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
@@ -83,6 +85,8 @@ export interface QueryTicketsOptions {
   reporterEmail?: string;
   fromDate?: string;
   toDate?: string;
+  unassignedOnly?: boolean;
+  overdueOnly?: boolean;
   page?: number;
   pageSize?: number;
   sort?: {
@@ -251,6 +255,8 @@ export async function queryTickets(
     reporterEmail,
     fromDate,
     toDate,
+    unassignedOnly,
+    overdueOnly,
     page,
     pageSize,
     sort,
@@ -279,6 +285,10 @@ export async function queryTickets(
   ) {
     return { tickets: [], totalCount: 0 };
   }
+
+  const overdueStateSelect = overdueOnly
+    ? TICKET_OVERDUE_STATE_SELECT_FIELDS.replace("ticket_overdue_state(", "ticket_overdue_state!inner(")
+    : TICKET_OVERDUE_STATE_SELECT_FIELDS;
 
   const selectQuery = `
     id,
@@ -311,7 +321,7 @@ export async function queryTickets(
     assigned_technician:profiles!tickets_assigned_to_fkey(
       id,
       display_name
-    )${isPrivilegedTicketViewer(viewerContext) ? `,${TICKET_OVERDUE_STATE_SELECT_FIELDS}` : ""}
+    )${isPrivilegedTicketViewer(viewerContext) ? `,${overdueStateSelect}` : ""}
   `;
 
   let query = supabase.from("tickets").select(selectQuery, { count: "exact" });
@@ -374,6 +384,34 @@ export async function queryTickets(
 
   if (assignedTo && assignedTo !== "all") {
     query = query.eq("assigned_to", assignedTo);
+  }
+
+  if (unassignedOnly) {
+    query = query.is("assigned_to", null);
+  }
+
+  if (overdueOnly) {
+    const statusList = Array.isArray(status) ? status : [];
+    if (!Array.isArray(status) && status) {
+      statusList.push(status);
+    }
+
+    if (statusList.length !== 1) {
+      return { tickets: [], totalCount: 0 };
+    }
+
+    const overdueStatus = statusList[0];
+    if (overdueStatus !== "pending" && overdueStatus !== "in_progress") {
+      return { tickets: [], totalCount: 0 };
+    }
+
+    const applicationDate = getApplicationDateKey();
+    const thresholdDays = OVERDUE_THRESHOLDS[overdueStatus];
+    const thresholdDate = getApplicationDateKey(new Date(Date.now() - thresholdDays * 86_400_000));
+    query = query.or(
+      `sla_extension_deadline.lt.${applicationDate},and(sla_extension_deadline.is.null,status_entered_at.lt.${thresholdDate}T00:00:00.000+08:00)`,
+      { referencedTable: "ticket_overdue_state" },
+    );
   }
 
   if (reporterEmail) {

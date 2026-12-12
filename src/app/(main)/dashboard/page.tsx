@@ -24,6 +24,25 @@ export default async function DashboardPage() {
     fetchDashboardSummary(session.supabase, viewerContext),
     fetchInternalAnnouncements(5),
   ]);
+  const insightQueue = isAdmin
+    ? {
+        tickets: summary.overdueTickets,
+        title: "逾期案件",
+        description: "待處理或維修中已逾期案件",
+        emptyDescription: "目前沒有逾期報修單",
+        totalCount: summary.overdueCount,
+        viewAllHref: "/dashboard/tickets?status=pending,in_progress",
+        viewAllLabel: "管理逾期單",
+      }
+    : {
+        tickets: summary.claimableTickets,
+        title: "可接單案件",
+        description: "負責類別中未指派的待處理案件",
+        emptyDescription: "目前沒有可接單案件",
+        totalCount: summary.claimableCount,
+        viewAllHref: "/dashboard/kanban",
+        viewAllLabel: "前往看板",
+      };
 
   return (
     <div className="space-y-6">
@@ -67,6 +86,7 @@ export default async function DashboardPage() {
           viewAllHref={openQueueHref}
           viewAllLabel={isAdmin ? "查看全部" : "前往看板"}
         />
+        <DashboardOpenQueue {...insightQueue} />
         <DashboardAnnouncementsCard announcements={internalAnnouncements} isAdmin={isAdmin} />
       </div>
 

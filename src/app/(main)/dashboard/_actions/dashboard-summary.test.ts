@@ -31,6 +31,52 @@ const rawTicket = {
   assigned_technician: null,
 };
 
+const overdueRawTickets = [
+  {
+    ...rawTicket,
+    id: "00000000-0000-4000-8000-000000000011",
+    status: "in_progress",
+    overdue_state: [
+      {
+        status_entered_at: "2026-11-01T01:00:00.000Z",
+        sla_extension_deadline: null,
+        sla_extension_reason: null,
+        sla_extension_handler: null,
+        sla_extension_updated_at: null,
+      },
+    ],
+  },
+  {
+    ...rawTicket,
+    id: "00000000-0000-4000-8000-000000000012",
+    status: "pending",
+    overdue_state: [
+      {
+        status_entered_at: "2026-11-02T01:00:00.000Z",
+        sla_extension_deadline: null,
+        sla_extension_reason: null,
+        sla_extension_handler: null,
+        sla_extension_updated_at: null,
+      },
+    ],
+  },
+  {
+    ...rawTicket,
+    id: "00000000-0000-4000-8000-000000000013",
+    status: "in_progress",
+    assigned_to: null,
+    overdue_state: [
+      {
+        status_entered_at: "2026-11-03T01:00:00.000Z",
+        sla_extension_deadline: "2099-01-01",
+        sla_extension_reason: "等待零件",
+        sla_extension_handler: "王技師",
+        sla_extension_updated_at: "2026-11-04T01:00:00.000Z",
+      },
+    ],
+  },
+];
+
 function response(body: unknown, status = 200, total?: number) {
   const headers = new Headers({ "content-type": "application/json" });
   if (total !== undefined) {
@@ -62,7 +108,13 @@ test("Dashboard summary returns Admin counts, 90-day average, and the open queue
 
     if (request.method === "HEAD") {
       const status = params.get("status");
-      const total = status?.includes("pending") ? 7 : status?.includes("in_progress") ? 2 : 3;
+      let total = 3;
+      if (status?.includes("pending")) {
+        total = 7;
+      } else if (status?.includes("in_progress")) {
+        total = 2;
+      }
+
       return response(null, 200, total);
     }
 
@@ -162,6 +214,98 @@ test("Dashboard summary fails closed when a Technician profile or Category looku
     inProgressCount: 0,
     avgResolutionDays: 0,
     openTickets: [],
+    overdueTickets: [],
+    overdueCount: 0,
+    claimableTickets: [],
+    claimableCount: 0,
   });
   assert.equal(requests.length, 1);
+});
+
+test("Dashboard summary returns the Admin overdue queue ordered by overdue days", async () => {
+  const { supabase } = createTestSupabase((request) => {
+    const url = new URL(request.url);
+    const params = url.searchParams;
+
+    if (request.method === "HEAD") {
+      return response(null, 200, 0);
+    }
+
+    if (params.get("select") === "created_at,updated_at") {
+      return response([]);
+    }
+
+    if (params.get("select")?.includes("category:categories")) {
+      const status = params.get("status");
+      if (status === "eq.pending") return response([overdueRawTickets[1]]);
+      if (status === "eq.in_progress") return response([overdueRawTickets[0], overdueRawTickets[2]]);
+      return response([rawTicket]);
+    }
+
+    throw new Error(`Unexpected request: ${request.method} ${url}`);
+  });
+
+  const summary = await fetchDashboardSummary(supabase, { role: "admin" });
+
+  assert.equal(summary.overdueCount, 2);
+  assert.deepEqual(
+    summary.overdueTickets.map((ticket) => ticket.id),
+    ["00000000-0000-4000-8000-000000000012", "00000000-0000-4000-8000-000000000011"],
+  );
+});
+
+test("Dashboard summary returns only unassigned Claimable Tickets for a Technician", async () => {
+  const technicianId = "00000000-0000-4000-8000-000000000004";
+  const categoryId = "00000000-0000-4000-8000-000000000002";
+  const claimableRawTickets = [
+    { ...rawTicket, id: "00000000-0000-4000-8000-000000000021", assigned_to: null },
+    { ...rawTicket, id: "00000000-0000-4000-8000-000000000022", assigned_to: null },
+    { ...rawTicket, id: "00000000-0000-4000-8000-000000000023", assigned_to: null },
+    { ...rawTicket, id: "00000000-0000-4000-8000-000000000024", assigned_to: null },
+  ];
+  const { requests, supabase } = createTestSupabase((request) => {
+    const url = new URL(request.url);
+    const params = url.searchParams;
+
+    if (url.pathname.endsWith("/technician_categories")) {
+      return response([{ category_id: categoryId }]);
+    }
+
+    if (request.method === "HEAD") {
+      return response(null, 200, 0);
+    }
+
+    if (params.get("select") === "created_at,updated_at") {
+      return response([]);
+    }
+
+    if (params.get("select")?.includes("category:categories")) {
+      if (params.get("assigned_to") === "is.null") {
+        const range = request.headers.get("range") ?? "0-2";
+        const [start, end] = range.split("-").map(Number);
+        return response(claimableRawTickets.slice(start, end + 1), 200, 4);
+      }
+      return response([rawTicket]);
+    }
+
+    throw new Error(`Unexpected request: ${request.method} ${url}`);
+  });
+
+  const summary = await fetchDashboardSummary(supabase, { role: "technician", userId: technicianId });
+
+  assert.equal(summary.claimableCount, 4);
+  assert.deepEqual(
+    summary.claimableTickets.map((ticket) => ticket.id),
+    [
+      "00000000-0000-4000-8000-000000000021",
+      "00000000-0000-4000-8000-000000000022",
+      "00000000-0000-4000-8000-000000000023",
+    ],
+  );
+  assert.ok(
+    requests.some((request) => {
+      const params = new URL(request.url).searchParams;
+      return params.get("assigned_to") === "is.null" && params.get("status") === "eq.pending";
+    }),
+  );
 });
