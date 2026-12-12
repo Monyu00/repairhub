@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getApplicationDateKey } from "@/lib/formatters";
+import { getTicketOverdueDays } from "@/lib/overdue-days";
 import type { Database } from "@/lib/supabase/database.types";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
 import { queryTickets, type TicketRecord, type ViewerContext } from "@/server/tickets/query";
@@ -12,6 +13,10 @@ export interface DashboardSummary {
   inProgressCount: number;
   avgResolutionDays: number;
   openTickets: TicketRecord[];
+  overdueTickets: TicketRecord[];
+  overdueCount: number;
+  claimableTickets: TicketRecord[];
+  claimableCount: number;
 }
 
 interface TicketCountFilter {
@@ -27,6 +32,10 @@ const EMPTY_DASHBOARD_SUMMARY: DashboardSummary = {
   inProgressCount: 0,
   avgResolutionDays: 0,
   openTickets: [],
+  overdueTickets: [],
+  overdueCount: 0,
+  claimableTickets: [],
+  claimableCount: 0,
 };
 
 async function countTickets(
@@ -114,6 +123,37 @@ async function fetchDashboardSummary(
     }),
   ]);
 
+  let overdueTickets: TicketRecord[] = [];
+  let overdueCount = 0;
+  let claimableTickets: TicketRecord[] = [];
+  let claimableCount = 0;
+
+  if (isAdmin) {
+    const [pendingOverdue, progressOverdue] = await Promise.all([
+      queryTickets(supabase, { status: "pending", overdueOnly: true, viewerContext }),
+      queryTickets(supabase, { status: "in_progress", overdueOnly: true, viewerContext }),
+    ]);
+    const overdueCandidates = [...pendingOverdue.tickets, ...progressOverdue.tickets];
+    const overdueResults = overdueCandidates
+      .filter((ticket) => getTicketOverdueDays(ticket) !== null)
+      .sort((left, right) => (getTicketOverdueDays(right) ?? 0) - (getTicketOverdueDays(left) ?? 0));
+    overdueTickets = overdueResults.slice(0, 3);
+    overdueCount = overdueResults.length;
+  } else {
+    const claimableQueue = await queryTickets(supabase, {
+      status: "pending",
+      categoryId: categoryIds,
+      unassignedOnly: true,
+      page: 1,
+      pageSize: 3,
+      sort: { field: "created_at", ascending: false },
+      viewerContext,
+    });
+
+    claimableTickets = claimableQueue.tickets;
+    claimableCount = claimableQueue.totalCount;
+  }
+
   let totalHours = 0;
   let resolvedCount = 0;
   for (const row of resolvedRes.data ?? []) {
@@ -131,6 +171,10 @@ async function fetchDashboardSummary(
     inProgressCount,
     avgResolutionDays: resolvedCount > 0 ? Number((totalHours / resolvedCount / 24).toFixed(1)) : 0,
     openTickets: openQueue.tickets,
+    overdueTickets,
+    overdueCount,
+    claimableTickets,
+    claimableCount,
   };
 }
 

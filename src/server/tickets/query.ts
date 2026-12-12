@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { getApplicationDateKey } from "@/lib/formatters";
 import type { Database } from "@/lib/supabase/database.types";
 import type { UserRole } from "@/lib/users/projection";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
@@ -83,6 +84,8 @@ export interface QueryTicketsOptions {
   reporterEmail?: string;
   fromDate?: string;
   toDate?: string;
+  unassignedOnly?: boolean;
+  overdueOnly?: boolean;
   page?: number;
   pageSize?: number;
   sort?: {
@@ -251,6 +254,8 @@ export async function queryTickets(
     reporterEmail,
     fromDate,
     toDate,
+    unassignedOnly,
+    overdueOnly,
     page,
     pageSize,
     sort,
@@ -374,6 +379,28 @@ export async function queryTickets(
 
   if (assignedTo && assignedTo !== "all") {
     query = query.eq("assigned_to", assignedTo);
+  }
+
+  if (unassignedOnly) {
+    query = query.is("assigned_to", null);
+  }
+
+  if (overdueOnly) {
+    const statusList = Array.isArray(status) ? status : [];
+    if (!Array.isArray(status) && status) {
+      statusList.push(status);
+    }
+
+    if (statusList.length !== 1) {
+      return { tickets: [], totalCount: 0 };
+    }
+
+    const applicationDate = getApplicationDateKey();
+    const thresholdDays = statusList[0] === "pending" ? 3 : 7;
+    const thresholdDate = getApplicationDateKey(new Date(Date.now() - thresholdDays * 86_400_000));
+    query = query.or(
+      `ticket_overdue_state.sla_extension_deadline.lt.${applicationDate},and(ticket_overdue_state.sla_extension_deadline.is.null,ticket_overdue_state.status_entered_at.lt.${thresholdDate}T00:00:00.000+08:00)`,
+    );
   }
 
   if (reporterEmail) {

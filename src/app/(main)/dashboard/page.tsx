@@ -64,8 +64,18 @@ export default async function DashboardPage() {
       <div className="grid gap-4 lg:grid-cols-3">
         <DashboardOpenQueue
           tickets={summary.openTickets}
+          totalCount={summary.openTickets.length}
           viewAllHref={openQueueHref}
           viewAllLabel={isAdmin ? "查看全部" : "前往看板"}
+        />
+        <DashboardOpenQueue
+          tickets={isAdmin ? summary.overdueTickets : summary.claimableTickets}
+          title={isAdmin ? "逾期案件" : "可接單案件"}
+          description={isAdmin ? "待處理或維修中已逾期案件" : "負責類別中未指派的待處理案件"}
+          emptyDescription={isAdmin ? "目前沒有逾期報修單" : "目前沒有可接單案件"}
+          totalCount={isAdmin ? summary.overdueCount : summary.claimableCount}
+          viewAllHref={isAdmin ? "/dashboard/tickets?status=pending,in_progress" : "/dashboard/kanban"}
+          viewAllLabel={isAdmin ? "管理逾期單" : "前往看板"}
         />
         <DashboardAnnouncementsCard announcements={internalAnnouncements} isAdmin={isAdmin} />
       </div>
