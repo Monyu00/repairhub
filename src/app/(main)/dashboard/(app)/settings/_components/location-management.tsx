@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 
 import {
   closestCenter,
@@ -64,6 +64,8 @@ import { SpaceDialog } from "./space-dialog";
 interface LocationManagementProps {
   initialBuildings: LocationCatalogBuilding[];
 }
+
+type PendingOrder = { kind: "buildings"; ids: string[] } | { kind: "space"; buildingId: string; ids: string[] };
 
 interface SortableBuildingCardProps {
   building: LocationCatalogBuilding;
@@ -314,17 +316,25 @@ function SortableBuildingCard({
 
 export function LocationManagement({ initialBuildings }: LocationManagementProps) {
   const [draggedBuildings, setDraggedBuildings] = useState<LocationCatalogBuilding[] | null>(null);
+  const [pendingOrder, setPendingOrder] = useState<PendingOrder | null>(null);
   const [isPending, startTransition] = useTransition();
   const buildings = draggedBuildings ?? initialBuildings;
-  const initialBuildingsRef = useRef(initialBuildings);
+  const serverOrder = useMemo(() => {
+    if (!pendingOrder) return null;
+    if (pendingOrder.kind === "buildings") return initialBuildings.map((building) => building.id).join("\0");
+    return initialBuildings
+      .find((building) => building.id === pendingOrder.buildingId)
+      ?.spaces.map((space) => space.id)
+      .join("\0");
+  }, [initialBuildings, pendingOrder]);
 
-  // Keep the optimistic order until revalidation delivers the matching server data.
+  // Wait for server data to match the reordered IDs before discarding optimistic state.
   useEffect(() => {
-    if (initialBuildings !== initialBuildingsRef.current) {
-      initialBuildingsRef.current = initialBuildings;
+    if (pendingOrder && serverOrder === pendingOrder.ids.join("\0")) {
+      setPendingOrder(null);
       setDraggedBuildings(null);
     }
-  }, [initialBuildings]);
+  }, [pendingOrder, serverOrder]);
 
   // Search State
   const [searchQuery, setSearchQuery] = useState("");
@@ -554,11 +564,13 @@ export function LocationManagement({ initialBuildings }: LocationManagementProps
 
     const nextBuildings = arrayMove(buildings, oldIndex, newIndex);
     setDraggedBuildings(nextBuildings);
+    setPendingOrder({ kind: "buildings", ids: nextBuildings.map((building) => building.id) });
 
     startTransition(async () => {
       const res = await reorderBuildings(nextBuildings.map((building) => building.id));
       if (!res.success) {
         toast.error(res.error ?? "調整地點排序失敗");
+        setPendingOrder(null);
         setDraggedBuildings(null);
       } else {
         toast.success("地點排序已更新");
@@ -583,6 +595,7 @@ export function LocationManagement({ initialBuildings }: LocationManagementProps
     setDraggedBuildings((prev) =>
       (prev ?? initialBuildings).map((item) => (item.id === buildingId ? { ...item, spaces: nextSpaces } : item)),
     );
+    setPendingOrder({ kind: "space", buildingId, ids: nextSpaces.map((space) => space.id) });
 
     startTransition(async () => {
       const res = await reorderSpaces(
@@ -591,6 +604,7 @@ export function LocationManagement({ initialBuildings }: LocationManagementProps
       );
       if (!res.success) {
         toast.error(res.error ?? "調整空間排序失敗");
+        setPendingOrder(null);
         setDraggedBuildings(null);
       } else {
         toast.success("空間排序已更新");

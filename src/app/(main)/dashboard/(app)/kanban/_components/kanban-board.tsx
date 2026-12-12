@@ -58,7 +58,7 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
     initialQueue,
     userId,
   });
-  const [activeTicket, setActiveTicket] = useState<TicketRecord | null>(null);
+  const [dragOverlayTicket, setDragOverlayTicket] = useState<TicketRecord | null>(null);
   const [completionTicket, setCompletionTicket] = useState<TicketRecord | null>(null);
   const [claimCandidate, setClaimCandidate] = useState<TicketRecord | null>(null);
   const [isMounted, setIsMounted] = useState(false);
@@ -94,6 +94,10 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
     return sortKanbanTickets(tableTickets, sort);
   }, [tableTickets, sort]);
 
+  const clearDragOverlay = (ticketId: string) => {
+    setDragOverlayTicket((current) => (current?.id === ticketId ? null : current));
+  };
+
   const handleConfirmClaim = async (ticketId: string) => {
     try {
       const ticket = claimCandidate?.id === ticketId ? claimCandidate : null;
@@ -102,7 +106,7 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
       const result = await confirmClaim(ticket);
       if (result.success) {
         toast.success("已成功接單");
-        setActiveTicket((current) => (current?.id === ticketId ? null : current));
+        clearDragOverlay(ticketId);
       }
       return result;
     } catch (err) {
@@ -116,7 +120,7 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
   }, []);
 
   const handleDragStart = (event: DragStartEvent) => {
-    setActiveTicket((event.active.data.current?.ticket as TicketRecord | undefined) ?? null);
+    setDragOverlayTicket((event.active.data.current?.ticket as TicketRecord | undefined) ?? null);
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
@@ -124,13 +128,13 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
 
     const targetColumn = KANBAN_COLUMNS.find((column) => column === event.over?.id);
     if (!ticket || !targetColumn || !isKanbanColumn(ticket.status)) {
-      setActiveTicket(null);
+      setDragOverlayTicket(null);
       return;
     }
 
     const action = getKanbanAction(ticket.status, targetColumn);
     if (!action) {
-      setActiveTicket(null);
+      setDragOverlayTicket(null);
       return;
     }
 
@@ -143,17 +147,17 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
   };
 
   const closeCompletion = () => {
-    setActiveTicket((current) => (current?.id === completionTicket?.id ? null : current));
+    if (completionTicket) clearDragOverlay(completionTicket.id);
     setCompletionTicket(null);
   };
 
   const handleCompletion = (ticketId: string) => {
     completeTicket(ticketId);
-    setActiveTicket((current) => (current?.id === ticketId ? null : current));
+    clearDragOverlay(ticketId);
   };
 
   const closeClaim = () => {
-    setActiveTicket((current) => (current?.id === claimCandidate?.id ? null : current));
+    if (claimCandidate) clearDragOverlay(claimCandidate.id);
     setClaimCandidate(null);
   };
 
@@ -183,10 +187,10 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
           </div>
 
           <DragOverlay>
-            {activeTicket ? (
+            {dragOverlayTicket ? (
               <div className="w-72">
                 <KanbanCard
-                  ticket={activeTicket}
+                  ticket={dragOverlayTicket}
                   canViewReporter={canViewReporter}
                   showHandleSpace
                   returnTo={returnTo}
