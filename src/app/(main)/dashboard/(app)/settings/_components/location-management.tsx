@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import {
   closestCenter,
@@ -316,6 +316,15 @@ export function LocationManagement({ initialBuildings }: LocationManagementProps
   const [draggedBuildings, setDraggedBuildings] = useState<LocationCatalogBuilding[] | null>(null);
   const [isPending, startTransition] = useTransition();
   const buildings = draggedBuildings ?? initialBuildings;
+  const initialBuildingsRef = useRef(initialBuildings);
+
+  // Keep the optimistic order until revalidation delivers the matching server data.
+  useEffect(() => {
+    if (initialBuildings !== initialBuildingsRef.current) {
+      initialBuildingsRef.current = initialBuildings;
+      setDraggedBuildings(null);
+    }
+  }, [initialBuildings]);
 
   // Search State
   const [searchQuery, setSearchQuery] = useState("");
@@ -553,7 +562,6 @@ export function LocationManagement({ initialBuildings }: LocationManagementProps
         setDraggedBuildings(null);
       } else {
         toast.success("地點排序已更新");
-        setDraggedBuildings(null);
       }
     });
   };
@@ -586,7 +594,6 @@ export function LocationManagement({ initialBuildings }: LocationManagementProps
         setDraggedBuildings(null);
       } else {
         toast.success("空間排序已更新");
-        setDraggedBuildings(null);
       }
     });
   };

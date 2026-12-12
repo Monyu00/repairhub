@@ -100,7 +100,10 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
       if (!ticket) return { success: false, error: "找不到要接單的報修單" };
 
       const result = await confirmClaim(ticket);
-      if (result.success) toast.success("已成功接單");
+      if (result.success) {
+        toast.success("已成功接單");
+        setActiveTicket((current) => (current?.id === ticketId ? null : current));
+      }
       return result;
     } catch (err) {
       console.error("Failed to claim ticket:", err);
@@ -118,19 +121,40 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
 
   const handleDragEnd = (event: DragEndEvent) => {
     const ticket = (event.active.data.current?.ticket as TicketRecord | undefined) ?? null;
-    setActiveTicket(null);
 
     const targetColumn = KANBAN_COLUMNS.find((column) => column === event.over?.id);
-    if (!ticket || !targetColumn || !isKanbanColumn(ticket.status)) return;
+    if (!ticket || !targetColumn || !isKanbanColumn(ticket.status)) {
+      setActiveTicket(null);
+      return;
+    }
 
     const action = getKanbanAction(ticket.status, targetColumn);
-    if (!action) return;
+    if (!action) {
+      setActiveTicket(null);
+      return;
+    }
 
+    // Keep the overlay mounted while confirmation is open so the source card does not snap back.
     if (action === "claim") {
       setClaimCandidate(ticket);
     } else {
       setCompletionTicket(ticket);
     }
+  };
+
+  const closeCompletion = () => {
+    setActiveTicket((current) => (current?.id === completionTicket?.id ? null : current));
+    setCompletionTicket(null);
+  };
+
+  const handleCompletion = (ticketId: string) => {
+    completeTicket(ticketId);
+    setActiveTicket((current) => (current?.id === ticketId ? null : current));
+  };
+
+  const closeClaim = () => {
+    setActiveTicket((current) => (current?.id === claimCandidate?.id ? null : current));
+    setClaimCandidate(null);
   };
 
   const ticketsByColumn = (column: KanbanColumn): TicketRecord[] =>
@@ -197,17 +221,13 @@ export function KanbanBoard({ initialQueue, userId, canViewReporter }: KanbanBoa
         </div>
       )}
 
-      <CompletionDialog
-        ticket={completionTicket}
-        onClose={() => setCompletionTicket(null)}
-        onCompleted={completeTicket}
-      />
+      <CompletionDialog ticket={completionTicket} onClose={closeCompletion} onCompleted={handleCompletion} />
 
       <ClaimConfirmDialog
         key={claimCandidate?.id ?? "none"}
         ticket={claimCandidate}
         onConfirm={handleConfirmClaim}
-        onClose={() => setClaimCandidate(null)}
+        onClose={closeClaim}
       />
     </div>
   );
