@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useState, useTransition } from "react";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -12,6 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 
 import type { FilterOptions, TicketStatusFilter } from "./ticket-types";
 import { parseTicketStatusFilterParam, TICKET_STATUS_FILTERS } from "./ticket-url-state";
@@ -148,18 +149,20 @@ export function TicketFilterBar({ filterOptions }: TicketFilterBarProps) {
               {TICKET_STATUS_FILTERS.map((status) => {
                 const isChecked = selectedStatuses.includes(status);
                 return (
-                  <label
-                    key={status}
-                    htmlFor={`status-${status}`}
-                    className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md p-1.5 text-xs transition-colors"
-                  >
-                    <Checkbox
-                      checked={isChecked}
-                      onCheckedChange={() => handleStatusToggle(status)}
-                      id={`status-${status}`}
-                    />
-                    <span>{getTicketStatusFilterLabel(status)}</span>
-                  </label>
+                  <Fragment key={status}>
+                    {status === "pending" && <Separator />}
+                    <label
+                      htmlFor={`status-${status}`}
+                      className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md p-1.5 text-xs transition-colors"
+                    >
+                      <Checkbox
+                        checked={isChecked}
+                        onCheckedChange={() => handleStatusToggle(status)}
+                        id={`status-${status}`}
+                      />
+                      <span>{getTicketStatusFilterLabel(status)}</span>
+                    </label>
+                  </Fragment>
                 );
               })}
             </div>
