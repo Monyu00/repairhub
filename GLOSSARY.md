@@ -248,6 +248,10 @@ _Avoid_: Late ticket, SLA violation, overdue status
 The derived read model of an unresolved Ticket's overdue timing and SLA Extension facts. Public viewers receive neither.
 _Avoid_: Overdue calculation, overdue query, SLA status
 
+**Overdue State Filter** (逾期狀態篩選):
+A management filter option that selects unresolved Tickets whose current state is an **Overdue Ticket**. It combines with other Ticket status filters as a union; it is not a **Ticket Status**.
+_Avoid_: Overdue status, overdue enum, late filter
+
 **SLA Extension** (維修期限延長):
 A reason-based adjustment that replaces an open Ticket's allowed repair window. The assigned **Technician** or an **Admin** may set it; only an Admin may clear it.
 _Avoid_: Delay, pause, exemption
