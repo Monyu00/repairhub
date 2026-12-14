@@ -99,7 +99,7 @@ export interface QueryTicketsOptions {
 export type TicketStatusFilter = TicketStatus | "overdue";
 
 export interface QueryTicketsByStatusFilterOptions extends Omit<QueryTicketsOptions, "status" | "overdueOnly"> {
-  status?: TicketStatusFilter | TicketStatusFilter[];
+  status?: TicketStatusFilter[];
 }
 
 export interface QueryTicketsResult {
@@ -242,7 +242,7 @@ function normalizeNotesCount(raw: unknown): number {
   return typeof count === "number" ? count : 0;
 }
 
-function compareTickets(
+function compareTicketsBySortOption(
   left: TicketRecord,
   right: TicketRecord,
   field: "created_at" | "updated_at",
@@ -473,10 +473,7 @@ export async function queryTicketsByStatusFilter(
   supabase: SupabaseClient<Database>,
   options: QueryTicketsByStatusFilterOptions,
 ): Promise<QueryTicketsResult> {
-  const rawStatuses: TicketStatusFilter[] = Array.isArray(options.status) ? [...options.status] : [];
-  if (options.status && !Array.isArray(options.status)) {
-    rawStatuses.push(options.status);
-  }
+  const rawStatuses = options.status ?? [];
   const statuses = rawStatuses.filter((status): status is TicketStatus => status !== "overdue");
   const overdueOnly = rawStatuses.includes("overdue");
 
@@ -505,7 +502,7 @@ export async function queryTicketsByStatusFilter(
   const ascending = options.sort?.ascending ?? false;
   const tickets = results
     .flatMap((result) => result.tickets)
-    .sort((left, right) => compareTickets(left, right, sortField, ascending))
+    .sort((left, right) => compareTicketsBySortOption(left, right, sortField, ascending))
     .slice(
       options.page && options.pageSize ? (options.page - 1) * options.pageSize : 0,
       options.page && options.pageSize ? options.page * options.pageSize : undefined,

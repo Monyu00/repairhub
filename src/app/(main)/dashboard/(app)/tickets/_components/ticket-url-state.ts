@@ -10,7 +10,7 @@ export interface TicketSort {
 export const TICKET_PAGE_SIZE_OPTIONS = [10, 15, 20, 50] as const;
 export type TicketPageSize = (typeof TICKET_PAGE_SIZE_OPTIONS)[number];
 
-const TICKET_STATUS_FILTERS: readonly string[] = [
+export const TICKET_STATUS_FILTERS: readonly TicketStatusFilter[] = [
   "overdue",
   "pending",
   "in_progress",
@@ -19,15 +19,17 @@ const TICKET_STATUS_FILTERS: readonly string[] = [
   "cancelled",
 ];
 
+function isTicketStatusFilter(value: string): value is TicketStatusFilter {
+  return TICKET_STATUS_FILTERS.some((status) => status === value);
+}
+
 export function parseTicketPageSizeParam(raw: string | undefined): TicketPageSize {
   const value = Number.parseInt(raw ?? "", 10);
   return (TICKET_PAGE_SIZE_OPTIONS as readonly number[]).includes(value) ? (value as TicketPageSize) : 10;
 }
 
 export function parseTicketStatusFilterParam(raw: string | undefined): TicketStatusFilter[] {
-  return [
-    ...new Set((raw ?? "").split(",").filter((value) => TICKET_STATUS_FILTERS.includes(value))),
-  ] as TicketStatusFilter[];
+  return [...new Set((raw ?? "").split(",").filter(isTicketStatusFilter))];
 }
 
 export function parseTicketSortParam(raw: string | undefined): TicketSort {

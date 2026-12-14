@@ -14,10 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import type { FilterOptions, TicketStatusFilter } from "./ticket-types";
-import { parseTicketStatusFilterParam } from "./ticket-url-state";
-
-const ALL_STATUSES = ["pending", "in_progress", "completed", "closed", "cancelled"] as const;
-const ALL_STATUS_FILTERS: TicketStatusFilter[] = ["overdue", ...ALL_STATUSES];
+import { parseTicketStatusFilterParam, TICKET_STATUS_FILTERS } from "./ticket-url-state";
 
 function getTicketStatusFilterLabel(status: TicketStatusFilter): string {
   return status === "overdue" ? "逾期" : getTicketStatusPresentation(status).label;
@@ -148,7 +145,7 @@ export function TicketFilterBar({ filterOptions }: TicketFilterBarProps) {
           <PopoverContent className="w-48 p-3" align="start">
             <div className="space-y-2">
               <div className="text-muted-foreground border-b pb-1 text-xs font-medium">篩選狀態</div>
-              {ALL_STATUS_FILTERS.map((status) => {
+              {TICKET_STATUS_FILTERS.map((status) => {
                 const isChecked = selectedStatuses.includes(status);
                 return (
                   <label
