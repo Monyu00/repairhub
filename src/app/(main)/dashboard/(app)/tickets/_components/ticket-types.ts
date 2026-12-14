@@ -4,10 +4,11 @@ import type {
   TicketCategory,
   TicketRecord,
   TicketSpace,
+  TicketStatusFilter,
   TicketTechnician,
 } from "@/server/tickets/query";
 
-export type { TicketBuilding, TicketCategory, TicketRecord, TicketSpace, TicketStatus, TicketTechnician };
+export type { TicketBuilding, TicketCategory, TicketRecord, TicketSpace, TicketStatusFilter, TicketTechnician };
 
 // Re-export TicketRecord as TicketRow for gradual migration
 export type TicketRow = TicketRecord;

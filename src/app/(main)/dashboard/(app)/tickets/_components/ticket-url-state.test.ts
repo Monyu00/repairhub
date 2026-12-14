@@ -1,4 +1,9 @@
-import { parseTicketPageSizeParam, parseTicketSortParam, toggleTicketSortParam } from "./ticket-url-state";
+import {
+  parseTicketPageSizeParam,
+  parseTicketSortParam,
+  parseTicketStatusFilterParam,
+  toggleTicketSortParam,
+} from "./ticket-url-state";
 import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
 
@@ -25,6 +30,20 @@ describe("parseTicketSortParam", () => {
 
   it("falls back to the default for unknown values", () => {
     assert.deepEqual(parseTicketSortParam("hacker"), { field: "created_at", ascending: false });
+  });
+});
+
+describe("parseTicketStatusFilterParam", () => {
+  it("returns no filters without a value", () => {
+    assert.deepEqual(parseTicketStatusFilterParam(undefined), []);
+  });
+
+  it("accepts Overdue State Filter with Ticket statuses and drops invalid values", () => {
+    assert.deepEqual(parseTicketStatusFilterParam("overdue,completed,invalid"), ["overdue", "completed"]);
+  });
+
+  it("removes duplicate status filters", () => {
+    assert.deepEqual(parseTicketStatusFilterParam("pending,overdue,pending"), ["pending", "overdue"]);
   });
 });
 

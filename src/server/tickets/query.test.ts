@@ -4,11 +4,20 @@ import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/database.types";
 import type { TicketStatus } from "@/server/tickets/lifecycle";
 
-import { normalizeTicketRow, queryTickets, type ViewerContext } from "./query";
+import { normalizeTicketRow, queryTickets, queryTicketsByStatusFilter, type ViewerContext } from "./query";
 import assert from "node:assert/strict";
 import test from "node:test";
 
 const viewer = { role: null };
+
+function jsonResponse(rows: unknown[], count: number): Response {
+  return new Response(JSON.stringify(rows), {
+    headers: {
+      "content-range": `${rows.length === 0 ? "*" : `0-${rows.length - 1}`}/${count}`,
+      "content-type": "application/json",
+    },
+  });
+}
 
 test("queryTickets counts only progress notes via the embedded type filter", async () => {
   const requests: string[] = [];
@@ -204,4 +213,79 @@ test("queryTickets applies overdue-only logic to the embedded overdue state", as
   assert.match(embeddedOr, /^\(sla_extension_deadline\.lt\./);
   assert.match(embeddedOr, /and\(sla_extension_deadline\.is\.null,status_entered_at\.lt\./);
   assert.match(params.get("select") ?? "", /overdue_state:ticket_overdue_state!inner\(/);
+});
+
+test("queryTicketsByStatusFilter unions overdue Pending and In Progress tickets", async () => {
+  const requests = new Map<string, URL>();
+  const supabase = createClient("http://localhost", "test-key", {
+    global: {
+      fetch: async (input) => {
+        const url = new URL(input.toString());
+        requests.set(url.searchParams.get("status") ?? "", url);
+        if (url.searchParams.get("status") === "eq.pending") {
+          return jsonResponse(
+            [{ id: "00000000-0000-4000-8000-000000000001", status: "pending", created_at: "2026-12-13T00:00:00.000Z" }],
+            2,
+          );
+        }
+        return jsonResponse(
+          [
+            {
+              id: "00000000-0000-4000-8000-000000000002",
+              status: "in_progress",
+              created_at: "2026-12-12T00:00:00.000Z",
+            },
+          ],
+          1,
+        );
+      },
+    },
+  }) as unknown as SupabaseClient<Database>;
+
+  const result = await queryTicketsByStatusFilter(supabase, {
+    status: ["overdue"],
+    page: 1,
+    pageSize: 1,
+    viewerContext: { role: "admin" },
+  });
+
+  assert.deepEqual(result, {
+    tickets: [
+      {
+        ...normalizeTicketRow(
+          { id: "00000000-0000-4000-8000-000000000001", status: "pending", created_at: "2026-12-13T00:00:00.000Z" },
+          { role: "admin" },
+        ),
+      },
+    ],
+    totalCount: 3,
+  });
+  assert.equal(requests.size, 2);
+  for (const url of requests.values()) {
+    assert.match(url.searchParams.get("select") ?? "", /overdue_state:ticket_overdue_state!inner\(/);
+    assert.ok(url.searchParams.get("ticket_overdue_state.or"));
+  }
+});
+
+test("queryTicketsByStatusFilter queries all tickets without a status filter", async () => {
+  const requests: string[] = [];
+  const supabase = createClient("http://localhost", "test-key", {
+    global: {
+      fetch: async (input) => {
+        requests.push(input.toString());
+        return jsonResponse(
+          [{ id: "00000000-0000-4000-8000-000000000003", status: "completed", created_at: "2026-12-11T00:00:00.000Z" }],
+          1,
+        );
+      },
+    },
+  }) as unknown as SupabaseClient<Database>;
+
+  const result = await queryTicketsByStatusFilter(supabase, {
+    viewerContext: viewer,
+  });
+
+  assert.equal(result.tickets[0]?.id, "00000000-0000-4000-8000-000000000003");
+  assert.equal(result.totalCount, 1);
+  assert.equal(requests.length, 1);
 });

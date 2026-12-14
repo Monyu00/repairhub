@@ -4,10 +4,14 @@ import type { Metadata } from "next";
 
 import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/server/auth/session";
-import { queryTickets } from "@/server/tickets/query";
+import { queryTicketsByStatusFilter } from "@/server/tickets/query";
 
-import type { FilterOptions, TicketStatus } from "./_components/ticket-types";
-import { parseTicketPageSizeParam, parseTicketSortParam } from "./_components/ticket-url-state";
+import type { FilterOptions } from "./_components/ticket-types";
+import {
+  parseTicketPageSizeParam,
+  parseTicketSortParam,
+  parseTicketStatusFilterParam,
+} from "./_components/ticket-url-state";
 import { TicketsDataTable } from "./_components/tickets-data-table";
 import { TicketsLoadingSkeleton } from "./_components/tickets-loading-skeleton";
 
@@ -36,7 +40,7 @@ export default async function Page({ searchParams }: PageProps) {
   const pageSize = parseTicketPageSizeParam(params.pageSize);
 
   const search = params.q?.trim() || undefined;
-  const statusArray = params.status ? (params.status.split(",").filter(Boolean) as TicketStatus[]) : [];
+  const statusArray = parseTicketStatusFilterParam(params.status);
   const categoryId = params.category && params.category !== "all" ? params.category : undefined;
   const buildingId = params.building && params.building !== "all" ? params.building : undefined;
   const fromDate = params.from ?? undefined;
@@ -54,7 +58,7 @@ export default async function Page({ searchParams }: PageProps) {
   const userRole = session?.role ?? null;
   const canViewReporter = userRole === "admin" || userRole === "technician";
 
-  const ticketsPromise = queryTickets(supabase, {
+  const ticketsPromise = queryTicketsByStatusFilter(supabase, {
     search,
     status: statusArray.length > 0 ? statusArray : undefined,
     categoryId,

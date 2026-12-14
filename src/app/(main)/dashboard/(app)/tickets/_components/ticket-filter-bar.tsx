@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useState, useTransition } from "react";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
@@ -12,10 +12,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 
-import type { FilterOptions, TicketStatus } from "./ticket-types";
+import type { FilterOptions, TicketStatusFilter } from "./ticket-types";
+import { parseTicketStatusFilterParam, TICKET_STATUS_FILTERS } from "./ticket-url-state";
 
-const ALL_STATUSES: TicketStatus[] = ["pending", "in_progress", "completed", "closed", "cancelled"];
+function getTicketStatusFilterLabel(status: TicketStatusFilter): string {
+  return status === "overdue" ? "逾期" : getTicketStatusPresentation(status).label;
+}
 
 interface TicketFilterBarProps {
   filterOptions: FilterOptions;
@@ -30,7 +34,7 @@ export function TicketFilterBar({ filterOptions }: TicketFilterBarProps) {
   const searchParamQuery = searchParams.get("q") ?? "";
   const [searchTerm, setSearchTerm] = useState(searchParamQuery);
 
-  const selectedStatuses = (searchParams.get("status")?.split(",").filter(Boolean) ?? []) as TicketStatus[];
+  const selectedStatuses = parseTicketStatusFilterParam(searchParams.get("status") ?? undefined);
   const selectedCategory = searchParams.get("category") ?? "all";
   const selectedBuilding = searchParams.get("building") ?? "all";
   const fromDateStr = searchParams.get("from") ?? "";
@@ -77,8 +81,8 @@ export function TicketFilterBar({ filterOptions }: TicketFilterBarProps) {
     return () => clearTimeout(timer);
   }, [searchTerm, searchParams, updateQueryParams]);
 
-  const handleStatusToggle = (status: TicketStatus) => {
-    let next: TicketStatus[];
+  const handleStatusToggle = (status: TicketStatusFilter) => {
+    let next: TicketStatusFilter[];
     if (selectedStatuses.includes(status)) {
       next = selectedStatuses.filter((s) => s !== status);
     } else {
@@ -142,22 +146,23 @@ export function TicketFilterBar({ filterOptions }: TicketFilterBarProps) {
           <PopoverContent className="w-48 p-3" align="start">
             <div className="space-y-2">
               <div className="text-muted-foreground border-b pb-1 text-xs font-medium">篩選狀態</div>
-              {ALL_STATUSES.map((status) => {
+              {TICKET_STATUS_FILTERS.map((status) => {
                 const isChecked = selectedStatuses.includes(status);
-                const presentation = getTicketStatusPresentation(status);
                 return (
-                  <label
-                    key={status}
-                    htmlFor={`status-${status}`}
-                    className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md p-1.5 text-xs transition-colors"
-                  >
-                    <Checkbox
-                      checked={isChecked}
-                      onCheckedChange={() => handleStatusToggle(status)}
-                      id={`status-${status}`}
-                    />
-                    <span>{presentation.label}</span>
-                  </label>
+                  <Fragment key={status}>
+                    {status === "pending" && <Separator />}
+                    <label
+                      htmlFor={`status-${status}`}
+                      className="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md p-1.5 text-xs transition-colors"
+                    >
+                      <Checkbox
+                        checked={isChecked}
+                        onCheckedChange={() => handleStatusToggle(status)}
+                        id={`status-${status}`}
+                      />
+                      <span>{getTicketStatusFilterLabel(status)}</span>
+                    </label>
+                  </Fragment>
                 );
               })}
             </div>

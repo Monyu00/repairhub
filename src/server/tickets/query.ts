@@ -96,6 +96,12 @@ export interface QueryTicketsOptions {
   viewerContext: ViewerContext;
 }
 
+export type TicketStatusFilter = TicketStatus | "overdue";
+
+export interface QueryTicketsByStatusFilterOptions extends Omit<QueryTicketsOptions, "status" | "overdueOnly"> {
+  status?: TicketStatusFilter[];
+}
+
 export interface QueryTicketsResult {
   tickets: TicketRecord[];
   totalCount: number;
@@ -234,6 +240,17 @@ function normalizeNotesCount(raw: unknown): number {
   if (!first || typeof first !== "object") return 0;
   const count = (first as RawRecord).count;
   return typeof count === "number" ? count : 0;
+}
+
+function compareTicketsBySortOption(
+  left: TicketRecord,
+  right: TicketRecord,
+  field: "created_at" | "updated_at",
+  ascending: boolean,
+) {
+  const leftValue = Date.parse(field === "updated_at" ? left.updatedAt : left.createdAt) || 0;
+  const rightValue = Date.parse(field === "updated_at" ? right.updatedAt : right.createdAt) || 0;
+  return ascending ? leftValue - rightValue : rightValue - leftValue;
 }
 
 /**
@@ -447,6 +464,54 @@ export async function queryTickets(
   const totalCount = count ?? tickets.length;
 
   return { tickets, totalCount };
+}
+
+/**
+ * Deep module: Query the Overdue State Filter as a union with regular Ticket statuses.
+ */
+export async function queryTicketsByStatusFilter(
+  supabase: SupabaseClient<Database>,
+  options: QueryTicketsByStatusFilterOptions,
+): Promise<QueryTicketsResult> {
+  const rawStatuses = options.status ?? [];
+  const statuses = rawStatuses.filter((status): status is TicketStatus => status !== "overdue");
+  const overdueOnly = rawStatuses.includes("overdue");
+
+  const prefetchSize = options.page && options.pageSize ? options.page * options.pageSize : options.pageSize;
+  const baseOptions = {
+    ...options,
+    page: 1,
+    pageSize: prefetchSize,
+  };
+  const results = await Promise.all([
+    statuses.length > 0 || !overdueOnly
+      ? queryTickets(supabase, {
+          ...baseOptions,
+          status: statuses.length > 0 ? statuses : undefined,
+          overdueOnly: undefined,
+        })
+      : Promise.resolve({ tickets: [], totalCount: 0 } satisfies QueryTicketsResult),
+    ...(overdueOnly
+      ? (["pending", "in_progress"] as const)
+          .filter((status) => !statuses.includes(status))
+          .map((status) => queryTickets(supabase, { ...baseOptions, status, overdueOnly: true }))
+      : []),
+  ]);
+
+  const sortField = options.sort?.field ?? "created_at";
+  const ascending = options.sort?.ascending ?? false;
+  const tickets = results
+    .flatMap((result) => result.tickets)
+    .sort((left, right) => compareTicketsBySortOption(left, right, sortField, ascending))
+    .slice(
+      options.page && options.pageSize ? (options.page - 1) * options.pageSize : 0,
+      options.page && options.pageSize ? options.page * options.pageSize : undefined,
+    );
+
+  return {
+    tickets,
+    totalCount: results.reduce((count, result) => count + result.totalCount, 0),
+  };
 }
 
 /**

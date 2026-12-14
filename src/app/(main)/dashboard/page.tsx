@@ -31,7 +31,7 @@ export default async function DashboardPage() {
         description: "待處理或維修中已逾期案件",
         emptyDescription: "目前沒有逾期報修單",
         totalCount: summary.overdueCount,
-        viewAllHref: "/dashboard/tickets?status=pending,in_progress",
+        viewAllHref: "/dashboard/tickets?status=overdue",
         viewAllLabel: "管理逾期單",
       }
     : {
